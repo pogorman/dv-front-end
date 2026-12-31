@@ -1,5 +1,6 @@
 """
 Generate faq.pdf from hardcoded content.
+The content mirrors docs/FAQ.md: when one changes, update the other.
 Uses fpdf2 -- no external dependencies beyond what's already installed.
 
 Usage: python scripts/generate-faq-pdf.py
@@ -71,10 +72,12 @@ class FaqPDF(FPDF):
         self.set_font("Helvetica", "", 7)
         self.set_text_color(*LIGHT)
         self.ln(3)
-        self.cell(0, 4, sanitize_text("Confidential | March 2026"), align="C")
+        self.cell(0, 4, sanitize_text("Confidential | December 2026"), align="C")
 
     # -- Helpers --------------------------------------------------------------
-    def section_title(self, text):
+    def section_title(self, text, keep=35):
+        if self.will_page_break(keep):
+            self.add_page()
         self.ln(4)
         self.set_font("Helvetica", "B", 15)
         self.set_text_color(*NAVY)
@@ -85,7 +88,9 @@ class FaqPDF(FPDF):
         self.set_line_width(0.2)
         self.ln(5)
 
-    def question(self, text):
+    def question(self, text, keep=22):
+        if self.will_page_break(keep):
+            self.add_page()
         self.ln(2)
         self.set_font("Helvetica", "B", 10.5)
         self.set_text_color(*Q_COLOR)
@@ -104,6 +109,13 @@ class FaqPDF(FPDF):
         self.multi_cell(0, 5.5, sanitize_text(text))
         self.ln(2)
 
+    def keep_item_together(self, text, left):
+        """Start a new page if a list item would not fit on this one."""
+        height = self.multi_cell(self.w - self.r_margin - left, 5.5, sanitize_text(text),
+                                 dry_run=True, output="HEIGHT")
+        if self.will_page_break(height):
+            self.add_page()
+
     def bullet(self, text, bold_lead=None, indent=8):
         text = sanitize_text(text)
         x = self.get_x()
@@ -111,18 +123,41 @@ class FaqPDF(FPDF):
         self.set_font("Helvetica", "", 9.5)
         self.set_text_color(*MED)
         dash_w = self.get_string_width("- ")
+        self.keep_item_together(f"{bold_lead or ''} {text}", x + indent + dash_w)
+        self.set_x(x + indent)
         self.write(5.5, "- ")
+        old_l = self.l_margin
+        self.l_margin = x + indent + dash_w
         if bold_lead:
             self.set_font("Helvetica", "B", 9.5)
             self.set_text_color(*DARK)
-            self.write(5.5, sanitize_text(bold_lead) + "  ")
+            self.write(5.5, sanitize_text(bold_lead) + " ")
         self.set_font("Helvetica", "", 9.5)
         self.set_text_color(*DARK)
-        old_l = self.l_margin
-        self.l_margin = x + indent + dash_w
-        self.multi_cell(self.w - self.r_margin - self.get_x(), 5.5, text)
+        self.write(5.5, text)
         self.l_margin = old_l
-        self.ln(1)
+        self.ln(6.5)
+
+    def numbered_item(self, number, text, bold_lead=None, indent=8):
+        x = self.get_x()
+        self.set_x(x + indent)
+        self.set_font("Helvetica", "B", 9.5)
+        self.set_text_color(*ACCENT)
+        num_str = f"{number}. "
+        num_w = self.get_string_width(num_str)
+        self.keep_item_together(f"{bold_lead or ''} {text}", x + indent + num_w)
+        self.set_x(x + indent)
+        self.write(5.5, num_str)
+        old_l = self.l_margin
+        self.l_margin = x + indent + num_w
+        if bold_lead:
+            self.set_text_color(*DARK)
+            self.write(5.5, sanitize_text(bold_lead) + " ")
+        self.set_font("Helvetica", "", 9.5)
+        self.set_text_color(*DARK)
+        self.write(5.5, sanitize_text(text))
+        self.l_margin = old_l
+        self.ln(6.5)
 
     def code_block(self, text):
         text = sanitize_text(text)
@@ -182,7 +217,7 @@ def build_pdf():
     pdf.set_y(78)
     pdf.set_font("Helvetica", "", 11)
     pdf.set_text_color(160, 185, 210)
-    pdf.cell(0, 7, "March 2026", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 7, "December 2026", align="C", new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_y(110)
     pdf.set_font("Helvetica", "", 10)
@@ -208,15 +243,16 @@ def build_pdf():
     pdf.question("Who is My Work for?")
     pdf.answer(
         "My Work is built for a Microsoft technical seller who needs to track customer "
-        "relationships, action items, and ideas in a single place. It also serves as a "
-        "reference architecture and sales demo for enterprise customers evaluating "
-        "React + Dataverse + Copilot Studio."
+        "relationships, action items, and ideas in a single place. It's also a reference "
+        "architecture and sales demo for enterprise customers evaluating React + Dataverse + "
+        "Copilot Studio."
     )
 
     pdf.question("Where is My Work hosted?")
     pdf.answer(
-        "At https://www.ohgeesolutions.com/work/. It is one part of the og-portal site, which runs on "
-        "Azure Static Web Apps with global CDN distribution and automatic SSL."
+        "At https://www.ohgeesolutions.com/work/. It is one part of the og-portal site, which "
+        "runs on Azure Static Web Apps with global CDN distribution and automatic SSL. Going to "
+        "ohgeesolutions.com on its own opens the portal home page, not My Work."
     )
 
     # ====================================================================
@@ -226,20 +262,20 @@ def build_pdf():
 
     pdf.question("How do I sign in?")
     pdf.answer(
-        'Click "Sign in with Microsoft" on the login page. My Work uses Azure AD (MSAL) '
-        "with your organizational account. No separate credentials needed."
+        'Click "Sign in with Microsoft" on the login page. My Work uses Azure AD (MSAL) with your '
+        "organizational account. No separate credentials needed."
     )
 
     pdf.question("Why do I have to sign in again after closing the tab?")
     pdf.answer(
-        "Tokens are stored in session storage, which is cleared when the browser tab "
-        "closes. This is a security choice -- open a new tab and sign in again."
+        "Tokens are stored in session storage, which is cleared when the browser tab closes. This "
+        "is a security choice -- open a new tab and sign in again."
     )
 
     pdf.question("Does My Work support multiple tenants?")
     pdf.answer(
-        "No. My Work is configured for a single Azure AD tenant. Multi-tenant access "
-        "would require configuration changes to the MSAL setup."
+        "No. My Work is configured for a single Azure AD tenant. Multi-tenant access would "
+        "require configuration changes to the MSAL setup."
     )
 
     # ====================================================================
@@ -249,63 +285,133 @@ def build_pdf():
 
     pdf.question("Where is my data stored?")
     pdf.answer(
-        "All data is stored in Microsoft Dataverse (formerly Common Data Service). "
-        "The app connects to the Dataverse Web API at "
-        "https://og-dv.crm.dynamics.com/api/data/v9.2."
+        "All data is stored in Microsoft Dataverse (formerly Common Data Service). The app "
+        "connects to the Dataverse Web API at https://og-dv.crm.dynamics.com/api/data/v9.2."
     )
 
     pdf.question('What happens when I "delete" a record?')
     pdf.answer(
-        "Records are deactivated (statecode set to 1), not permanently deleted. "
-        "They're hidden from all lists and views but still exist in Dataverse. "
-        "Notes/annotations are the exception -- those are actually deleted."
+        "Records are deactivated (statecode set to 1), not permanently deleted. They're hidden "
+        "from all lists and views but still exist in Dataverse. Notes/annotations are the "
+        "exception -- those are actually deleted."
     )
 
     pdf.question("Is there a limit to how many records I can see?")
     pdf.answer(
-        "Queries are capped at 100 records ($top=100). Pagination is not currently "
-        "implemented. If you have more than 100 records of a given type, only the "
-        "first 100 will appear."
+        "Queries are capped at 100 records ($top=100). Pagination is not currently implemented. "
+        "If you have more than 100 records of a given type, only the first 100 will appear."
     )
 
     pdf.question("How are file attachments stored?")
     pdf.answer(
-        "Files are stored as base64-encoded data in Dataverse's annotations table. "
-        "Large files increase the record size. Keep attachments reasonable in size."
+        "Files are stored as base64-encoded data in Dataverse's annotations table. This means "
+        "large files increase the record size in Dataverse. Keep attachments reasonable in size."
     )
 
     # ====================================================================
-    # DASHBOARD
+    # DASHBOARD & MY BOARD
     # ====================================================================
-    pdf.section_title("Dashboard")
+    pdf.section_title("Dashboard & My Board")
+
+    pdf.question("What is the difference between the dashboard and my board?")
+    pdf.answer(
+        "The dashboard (/) is an analytics page showing KPI cards, charts, and data "
+        "visualizations computed from your action items. The my board (/board) is the "
+        "kanban-style workspace with four columns (Parking Lot, Work, Projects, Ideas) where you "
+        'manage and interact with individual records. Both are accessible from the "insights" '
+        "section of the sidebar."
+    )
 
     pdf.question("What is the parking lot?")
     pdf.answer(
-        "A bookmarking feature on the dashboard. Click the bookmark icon on any item "
-        "to park it for quick access. Up to 5 items at a time. Stored in your browser's "
-        "localStorage -- per-browser, not synced across devices."
+        'A bookmarking feature on my board. Click the car icon on any item to "park" it for quick '
+        "access. Up to 5 items can be parked at a time. Parked items are stored in your browser's "
+        "localStorage -- they're per-browser, not per-user in Dataverse."
     )
 
-    pdf.question("What are pinned notes?")
+    pdf.question("How do I see full details for a board tile?")
     pdf.answer(
-        "Notes from accounts, action items, ideas, or projects pinned to the dashboard "
-        "sidebar. They show a preview with entity type label and attachment indicator. "
-        "Like the parking lot, pins are stored in localStorage."
+        "Hover over any tile (work, projects, or parking lot) on my board for about half a "
+        "second. A tooltip with an arrow appears showing the full details that get truncated on "
+        "the small tile -- name, description, date, account, status, priority (for work tiles) or "
+        "description and account (for project tiles). You can also click the tile to open the "
+        "full view/edit dialog."
     )
 
-    pdf.question("Why don't I see the right sidebar?")
+    pdf.question("What do the colored badges on work tiles mean?")
     pdf.answer(
-        "The right sidebar only appears when you have pinned notes. If you have no "
-        "pinned notes, it's hidden. You can also toggle it with the button in the "
-        "quick create bar."
+        'Work tiles show up to two types of colored pill badges. At bottom-left: "Top Priority" '
+        '(red) if the item is marked top priority, or "Overdue" (amber) if the date has passed. '
+        "At bottom-right: the current workflow status (Pondering, In Progress, Pending Comm., On "
+        "Hold, or Wrapping Up) in a matching color."
     )
 
-    pdf.question("How is the dashboard sorted?")
+    pdf.question("Why is the priority dropdown ordered Low, Eh, High, Top Priority?")
     pdf.answer(
-        "Action items are sorted by date ascending (overdue first, then nearest upcoming). "
-        "Ideas are sorted by created date descending (newest first). "
-        "Work and Personal strips follow the same date-ascending order as action items."
+        "The dropdown is ordered by ascending severity so the most common choices (lower "
+        "priority) appear first and the highest priority is a deliberate choice at the bottom. "
+        "This order is consistent across all pages (Tasks, My Board, Accounts, Personal)."
     )
+
+    pdf.question("Can I switch between list and tile views?")
+    pdf.answer(
+        "Yes. All 8 entity pages (Tasks, Personal, Ideas, Projects, Contacts, Impacts, Accounts, "
+        "Meetings) have a list/tile view toggle in the toolbar. List view shows a DataGrid; tile "
+        "view shows 220px cards. Your preference for each page is saved to localStorage and "
+        "persists across sessions."
+    )
+
+    pdf.question("How do I reorder items on my board?")
+    pdf.answer(
+        "Drag and drop. Grab any item within a column and drag it up or down to reorder. Your "
+        "custom order is saved to localStorage and persists across sessions."
+    )
+
+    pdf.question("How do I drag items to the Parking Lot?")
+    pdf.answer(
+        "Drag an item from the Work, Projects, or Ideas column and drop it onto the Parking Lot "
+        "column on my board. This parks the item for quick access (same as clicking the car "
+        "icon). The max of 5 parked items still applies."
+    )
+
+    pdf.question("How do I see personal action items on my board?")
+    pdf.answer(
+        "Click the w/p/l toggle in the Work column header to switch between work (w), personal "
+        "(p), and learning (l) action items. The toggle is a small button group next to the "
+        "column title."
+    )
+
+    pdf.question("What are the colored dots on tiles?")
+    pdf.answer(
+        "When you hover over a tile (on my board or on entity page tile views), small colored "
+        "dots appear in the top-right corner. These let you set a priority/color for the tile. "
+        "For action items and ideas, selecting a dot updates the Dataverse priority field. For "
+        "projects and parking lot items, the color is visual-only and stored in your browser's "
+        "localStorage. Colors: blue = Low, orange = Eh, red = High, dark red = Top Priority. "
+        "Click the empty circle to clear."
+    )
+
+    pdf.question("Do priority dots on projects save to Dataverse?")
+    pdf.answer(
+        "No. Projects don't have a priority field in Dataverse. The color is stored in "
+        "localStorage only (og-tile-colors) and is visual -- it's per-browser, not synced across "
+        "devices."
+    )
+
+    pdf.question("Can I set priority on ideas now?")
+    pdf.answer(
+        "Yes. Ideas now have a priority field (tdvsp_priority) in Dataverse, using the same "
+        "values as task priority. You can set it via the priority dots on tiles, or via the "
+        "priority dropdown in the idea's new/edit form."
+    )
+
+    pdf.question("How is my board sorted?")
+    pdf.bullet(
+        "By date ascending (past/overdue first, then nearest upcoming)",
+        bold_lead="Action items (work column):"
+    )
+    pdf.bullet("By name", bold_lead="Projects column:")
+    pdf.bullet("By created date descending (newest first)", bold_lead="Ideas column:")
 
     # ====================================================================
     # COPILOT CHAT
@@ -317,21 +423,29 @@ def build_pdf():
 
     pdf.question("Do I need to sign in separately for the chat?")
     pdf.answer(
-        "No. The chat uses SSO (Single Sign-On) -- it automatically exchanges your "
-        "Azure AD token with the Copilot Studio agent."
+        "No. The chat uses SSO (Single Sign-On) -- it automatically exchanges your Azure AD token "
+        "with the Copilot Studio agent. No additional sign-in is needed."
     )
 
     pdf.question("Can the chat access my Dataverse data?")
     pdf.answer(
-        "The SSO token given to the bot is scoped to the bot's custom API only. "
-        "It cannot directly access Dataverse data. The bot has its own knowledge "
-        "sources configured in Copilot Studio."
+        "The SSO token given to the bot is scoped to the bot's custom API only. It cannot "
+        "directly access Dataverse data. The bot has its own knowledge sources and capabilities "
+        "configured in Copilot Studio."
+    )
+
+    pdf.question("How do I reset the chat conversation?")
+    pdf.answer(
+        "Click the reset button (circular arrow icon) in the chat header, next to the close "
+        "button. This tears down the current Direct Line connection and starts a fresh "
+        "conversation with a new greeting from the bot."
     )
 
     pdf.question("What if the chat isn't responding?")
     pdf.answer(
-        "The Direct Line connection may have timed out. Close the chat panel and "
-        "reopen it. If the issue persists, the Copilot Studio agent may be down."
+        "The Direct Line connection may have timed out. Close the chat panel and reopen it, or "
+        "click the reset button to establish a new connection. If the issue persists, the Copilot "
+        "Studio agent may be experiencing issues."
     )
 
     # ====================================================================
@@ -341,55 +455,59 @@ def build_pdf():
 
     pdf.question("How do I switch between dark and light mode?")
     pdf.answer(
-        "Use the sun/moon toggle in the top bar. Your preference saves to localStorage "
-        "and persists across sessions."
+        "Use the sun/moon toggle in the top bar. Your preference is saved to localStorage and "
+        "persists across sessions."
     )
 
     pdf.question("What font does My Work use?")
     pdf.answer(
-        "Inter, loaded via Google Fonts. It's set as both the base font and monospace "
-        "font in the Fluent UI theme tokens."
+        "Inter, loaded via Google Fonts. It's set as both the base font and monospace font in the "
+        "Fluent UI theme tokens."
     )
 
     pdf.question("What's the design language?")
     pdf.answer(
-        "Subtle 1px borders over shadows, 8px border-radius cards, lowercase monospace "
-        "section headers with letter-spacing. Entity pages use accent-colored 3px left "
-        "borders on DataGrid cards. Brand palette based on #4a9eff blue."
+        "Subtle 1px borders over shadows, 8px border-radius cards, lowercase monospace section "
+        "headers with letter-spacing. Entity pages use accent-colored 3px left borders on "
+        "DataGrid cards. The brand palette is based on #4a9eff blue."
     )
 
     # ====================================================================
     # DEVELOPMENT
     # ====================================================================
-    pdf.section_title("Development")
+    pdf.section_title("Development", keep=53)
 
-    pdf.question("How do I run My Work locally?")
+    pdf.question("How do I run My Work locally?", keep=35)
     pdf.code_block(
         "npm install\n"
-        'echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=secret" > .env\n'
+        'echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=your-secret" > .env\n'
         "npm start\n"
         "# App runs at http://localhost:3000/work/"
     )
 
     pdf.question("How do I deploy?")
     pdf.answer(
-        "Build this repo, copy the build into the sibling og-portal repo at public/work/, and push "
-        "og-portal to main. GitHub Actions there publishes the site. The exact commands are in "
-        "docs/ARCHITECTURE.md."
+        "Build this repo, copy the build into the sibling og-portal repo at public/work/, and "
+        "push og-portal to main. GitHub Actions there publishes the site. The exact commands are "
+        "in ARCHITECTURE.md."
+    )
+    pdf.answer(
+        "Don't deploy to the old dv-front-end Static Web App. It is parked for rollback and no "
+        "longer serves ohgeesolutions.com."
     )
 
     pdf.question("How do I add a new entity page?")
-    pdf.bullet("Define the TypeScript interface in src/types/index.ts")
-    pdf.bullet("Add CRUD functions in src/services/dataverseService.ts")
-    pdf.bullet("Create the page component in src/pages/")
-    pdf.bullet("Add the route in App.tsx")
-    pdf.bullet("Add the nav item in AppShell.tsx")
-    pdf.bullet("Update pageTitles in AppShell.tsx")
+    pdf.numbered_item(1, "Define the TypeScript interface in src/types/index.ts")
+    pdf.numbered_item(2, "Add CRUD functions in src/services/dataverseService.ts")
+    pdf.numbered_item(3, "Create the page component in src/pages/")
+    pdf.numbered_item(4, "Add the route in App.tsx")
+    pdf.numbered_item(5, "Add the nav item in AppShell.tsx")
+    pdf.numbered_item(6, "Update the pageTitles record in AppShell.tsx")
 
     pdf.question("What's the tdvsp_ prefix?")
     pdf.answer(
-        "The Dataverse publisher prefix for custom tables in this environment. "
-        "All custom entities use it (e.g., tdvsp_actionitems, tdvsp_ideas)."
+        "That's the Dataverse publisher prefix for custom tables in this environment. All custom "
+        "entities use it (e.g., tdvsp_actionitems, tdvsp_ideas)."
     )
 
     # ====================================================================
@@ -397,11 +515,18 @@ def build_pdf():
     # ====================================================================
     pdf.section_title("Known Limitations")
 
-    pdf.bullet("No offline support -- requires an active internet connection")
-    pdf.bullet("100-record cap -- no pagination for large datasets")
-    pdf.bullet("Session storage tokens -- cleared on tab close, re-auth required")
-    pdf.bullet("Direct Line secret in bundle -- compiled into JS at build time")
-    pdf.bullet("localStorage features (parking lot, pinned notes) are per-browser, not synced")
+    pdf.bullet("-- requires an active internet connection for all operations", bold_lead="No offline support")
+    pdf.bullet("-- no pagination for large datasets", bold_lead="100-record cap")
+    pdf.bullet("-- cleared on tab close; re-auth required in new tabs", bold_lead="Session storage tokens")
+    pdf.bullet(
+        "-- compiled into JavaScript at build time; exchanged for a conversation token before use",
+        bold_lead="Direct Line secret in bundle"
+    )
+    pdf.bullet(
+        "-- parking lot, view preferences, column ordering, and pinned notes are per-browser, not "
+        "synced across devices",
+        bold_lead="localStorage features"
+    )
 
     # ====================================================================
     # OUTPUT

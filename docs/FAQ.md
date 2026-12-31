@@ -1,6 +1,6 @@
 # My Work — Frequently Asked Questions
 
-**Last Updated:** April 2026
+**Last Updated:** December 2026
 
 ---
 
