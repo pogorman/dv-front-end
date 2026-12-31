@@ -186,9 +186,8 @@ Notes are available on **accounts**, **action items**, **ideas**, and **projects
 1. Open a record's view dialog to see its **Notes Timeline** (right column)
 2. Type a note and click **Add Note**
 3. Click **Attach** to add a file (stored as base64 in Dataverse)
-4. Click the **pin icon** on a note to pin it to the dashboard
-5. Click the **download icon** on an attached file to download it
-6. Click the **delete icon** to permanently remove a note
+4. Click the **download icon** on an attached file to download it
+5. Click the **delete icon** to permanently remove a note
 
 ---
 

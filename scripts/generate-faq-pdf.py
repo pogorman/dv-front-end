@@ -317,9 +317,9 @@ def build_pdf():
     pdf.answer(
         "The dashboard (/) is an analytics page showing KPI cards, charts, and data "
         "visualizations computed from your action items. The my board (/board) is the "
-        "kanban-style workspace with four columns (Parking Lot, Work, Projects, Ideas) where you "
-        'manage and interact with individual records. Both are accessible from the "insights" '
-        "section of the sidebar."
+        "kanban-style workspace with three columns (Work, Projects, Ideas) and a Parking Lot bar "
+        "above them, where you manage and interact with individual records. Both are accessible "
+        'from the "insights" section of the sidebar.'
     )
 
     pdf.question("What is the parking lot?")
@@ -370,15 +370,15 @@ def build_pdf():
     pdf.question("How do I drag items to the Parking Lot?")
     pdf.answer(
         "Drag an item from the Work, Projects, or Ideas column and drop it onto the Parking Lot "
-        "column on my board. This parks the item for quick access (same as clicking the car "
+        "bar above the columns. This parks the item for quick access (same as clicking the car "
         "icon). The max of 5 parked items still applies."
     )
 
     pdf.question("How do I see personal action items on my board?")
     pdf.answer(
-        "Click the w/p/l toggle in the Work column header to switch between work (w), personal "
-        "(p), and learning (l) action items. The toggle is a small button group next to the "
-        "column title."
+        "Click the w/p/l/a toggle in the Work column header to switch between work (w), personal "
+        "(p), learning (l), and all (a) action items. The toggle is a small button group next to "
+        "the column title."
     )
 
     pdf.question("What are the colored dots on tiles?")

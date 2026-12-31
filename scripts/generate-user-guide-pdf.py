@@ -601,9 +601,8 @@ def build_pdf():
     pdf.numbered_item(1, "Open a record's view dialog to see its Notes Timeline (right column)")
     pdf.numbered_item(2, "Type a note and click Add Note")
     pdf.numbered_item(3, "Click Attach to add a file (stored as base64 in Dataverse)")
-    pdf.numbered_item(4, "Click the pin icon on a note to pin it to the dashboard")
-    pdf.numbered_item(5, "Click the download icon on an attached file to download it")
-    pdf.numbered_item(6, "Click the delete icon to permanently remove a note")
+    pdf.numbered_item(4, "Click the download icon on an attached file to download it")
+    pdf.numbered_item(5, "Click the delete icon to permanently remove a note")
 
     # ====================================================================
     # THEME TOGGLE
