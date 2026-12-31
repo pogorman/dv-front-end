@@ -1883,8 +1883,6 @@ export const MyBoard: React.FC = () => {
                   <div className={styles.viewNotes}>
                     <NotesTimeline
                       entityId={viewingTask.tdvsp_actionitemid!}
-                      entityName={viewingTask.tdvsp_name}
-                      entityType="actionitem"
                       odataBindKey="objectid_tdvsp_actionitem@odata.bind"
                       entitySetPath="/tdvsp_actionitems"
                     />
@@ -1993,8 +1991,6 @@ export const MyBoard: React.FC = () => {
                   <div className={styles.viewNotes}>
                     <NotesTimeline
                       entityId={viewingIdea.tdvsp_ideaid!}
-                      entityName={viewingIdea.tdvsp_name}
-                      entityType="idea"
                       odataBindKey="objectid_tdvsp_idea@odata.bind"
                       entitySetPath="/tdvsp_ideas"
                     />
@@ -2068,8 +2064,6 @@ export const MyBoard: React.FC = () => {
                   <div className={styles.viewNotes}>
                     <NotesTimeline
                       entityId={viewingProject.tdvsp_projectid!}
-                      entityName={viewingProject.tdvsp_name}
-                      entityType="project"
                       odataBindKey="objectid_tdvsp_Project@odata.bind"
                       entitySetPath="/tdvsp_Projects"
                     />

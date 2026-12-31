@@ -669,8 +669,6 @@ export const Projects: React.FC = () => {
                   <div className={styles.viewNotes}>
                     <NotesTimeline
                       entityId={viewingProject.tdvsp_projectid!}
-                      entityName={viewingProject.tdvsp_name}
-                      entityType="project"
                       odataBindKey="objectid_tdvsp_project@odata.bind"
                       entitySetPath="/tdvsp_projects"
                     />

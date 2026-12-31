@@ -492,7 +492,7 @@ export const Ideas: React.FC = () => {
                       <div className={styles.viewField}><Label>Contact</Label>{isEditing ? (<Dropdown placeholder="Select contact" value={contacts.find((c) => c.contactid === formData.contactId) ? `${contacts.find((c) => c.contactid === formData.contactId)!.firstname} ${contacts.find((c) => c.contactid === formData.contactId)!.lastname}` : ""} onOptionSelect={(_, d) => setFormData({ ...formData, contactId: d.optionValue ?? "" })}><Option value="" text="(None)">(None)</Option>{contacts.map((c) => (<Option key={c.contactid} value={c.contactid!} text={`${c.firstname} ${c.lastname}`}>{c.firstname} {c.lastname}</Option>))}</Dropdown>) : (<Text block size={400}>{viewingIdea.tdvsp_Contact ? `${viewingIdea.tdvsp_Contact.firstname} ${viewingIdea.tdvsp_Contact.lastname}` : "--"}</Text>)}</div>
                     </div>
                   </div>
-                  <div className={styles.viewNotes}><NotesTimeline entityId={viewingIdea.tdvsp_ideaid!} entityName={viewingIdea.tdvsp_name} entityType="idea" odataBindKey="objectid_tdvsp_idea@odata.bind" entitySetPath="/tdvsp_ideas" /></div>
+                  <div className={styles.viewNotes}><NotesTimeline entityId={viewingIdea.tdvsp_ideaid!} odataBindKey="objectid_tdvsp_idea@odata.bind" entitySetPath="/tdvsp_ideas" /></div>
                 </div>
               )}
             </DialogContent>

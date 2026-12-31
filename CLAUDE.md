@@ -45,7 +45,7 @@ src/
 │   └── Login.tsx            # Unauthenticated login page
 ├── services/       # API layer (dataverseService.ts)
 ├── types/          # TypeScript interfaces (index.ts)
-└── utils/          # Helper functions (formatDate.ts, pinnedNotes.ts, parkingLot.ts, tileColors.ts)
+└── utils/          # Helper functions (formatDate.ts, parkingLot.ts, tileColors.ts)
 docs/
 ├── README.md                # Documentation index
 ├── ARCHITECTURE.md          # System design, auth flow, data architecture, deployment

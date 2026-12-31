@@ -888,8 +888,6 @@ export const Accounts: React.FC = () => {
                       <div className={styles.viewColumn}>
                         <NotesTimeline
                           entityId={viewingAccount.accountid!}
-                          entityName={viewingAccount.name}
-                          entityType="account"
                           odataBindKey="objectid_account@odata.bind"
                           entitySetPath="/accounts"
                         />

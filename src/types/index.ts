@@ -122,9 +122,6 @@ export interface Annotation {
   documentbody?: string; // base64 - only fetched on demand
 }
 
-// Entity type for pinned notes
-export type NoteEntityType = "account" | "project" | "actionitem" | "idea";
-
 // Idea entity (tdvsp_idea table)
 export type IdeaCategory =
   | 468510000 // Copilot Studio

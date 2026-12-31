@@ -12,13 +12,11 @@ import {
   Badge,
 } from "@fluentui/react-components";
 import {
-  Pin16Regular,
-  PinOff16Regular,
   Attach16Regular,
   ArrowDownload16Regular,
   Dismiss12Regular,
 } from "@fluentui/react-icons";
-import { Annotation, NoteEntityType } from "../types";
+import { Annotation } from "../types";
 import {
   getAnnotations,
   createEntityAnnotation,
@@ -26,7 +24,6 @@ import {
   getAnnotationWithBody,
 } from "../services/dataverseService";
 import { formatDate } from "../utils/formatDate";
-import { pinNote, unpinNote, getPinnedNoteRefs } from "../utils/pinnedNotes";
 import { useNotification } from "../context/NotificationContext";
 
 const useStyles = makeStyles({
@@ -126,8 +123,6 @@ const useStyles = makeStyles({
 
 interface NotesTimelineProps {
   entityId: string;
-  entityName: string;
-  entityType: NoteEntityType;
   odataBindKey: string; // e.g. "objectid_account@odata.bind"
   entitySetPath: string; // e.g. "/accounts"
 }
@@ -147,8 +142,6 @@ function fileToBase64(file: File): Promise<string> {
 
 export const NotesTimeline: React.FC<NotesTimelineProps> = ({
   entityId,
-  entityName,
-  entityType,
   odataBindKey,
   entitySetPath,
 }) => {
@@ -161,9 +154,6 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
   const [newNote, setNewNote] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [pinnedIds, setPinnedIds] = useState<Set<string>>(
-    () => new Set(getPinnedNoteRefs().map((r) => r.annotationid))
-  );
 
   const loadAnnotations = useCallback(async () => {
     if (!entityId) return;
@@ -219,15 +209,6 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
   const handleDelete = async (id: string) => {
     try {
       await deleteAnnotation(id);
-      // Also unpin if pinned
-      if (pinnedIds.has(id)) {
-        unpinNote(id);
-        setPinnedIds((prev) => {
-          const next = new Set(prev);
-          next.delete(id);
-          return next;
-        });
-      }
       loadAnnotations();
     } catch (err) {
       console.error("Failed to delete note:", err);
@@ -256,20 +237,6 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
       }
     } catch (err) {
       console.error("Failed to download attachment:", err);
-    }
-  };
-
-  const handlePin = (note: Annotation) => {
-    if (pinnedIds.has(note.annotationid!)) {
-      unpinNote(note.annotationid!);
-      setPinnedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(note.annotationid!);
-        return next;
-      });
-    } else {
-      pinNote(note.annotationid!, entityName, entityType);
-      setPinnedIds((prev) => new Set(prev).add(note.annotationid!));
     }
   };
 
@@ -310,28 +277,6 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
                   {note.createdon ? formatDate(note.createdon) : ""}
                 </div>
                 <div className={styles.noteActions}>
-                  <Tooltip
-                    content={
-                      pinnedIds.has(note.annotationid!)
-                        ? "Unpin from dashboard"
-                        : "Pin to dashboard"
-                    }
-                    relationship="label"
-                  >
-                    <Button
-                      appearance="subtle"
-                      size="small"
-                      icon={
-                        pinnedIds.has(note.annotationid!) ? (
-                          <PinOff16Regular />
-                        ) : (
-                          <Pin16Regular />
-                        )
-                      }
-                      onClick={() => handlePin(note)}
-                      style={{ minWidth: "auto", padding: "2px" }}
-                    />
-                  </Tooltip>
                   <Tooltip content="Delete note" relationship="label">
                     <Button
                       appearance="subtle"
