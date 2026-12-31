@@ -13,7 +13,7 @@ import { useTheme } from "../context/ThemeContext";
 import { useMsal } from "@azure/msal-react";
 
 // Copilot Studio Direct Line configuration (set REACT_APP_COPILOT_DIRECT_LINE_SECRET in .env)
-const DIRECT_LINE_SECRET = process.env.REACT_APP_COPILOT_DIRECT_LINE_SECRET || "";
+const DIRECT_LINE_SECRET = import.meta.env.REACT_APP_COPILOT_DIRECT_LINE_SECRET || "";
 
 // Custom scope for SSO with the bot
 const BOT_SSO_SCOPE = "api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope";
@@ -315,7 +315,7 @@ export const CopilotChat: React.FC = () => {
     sendBoxButtonColor: tokens.colorBrandBackground,
     sendBoxButtonColorOnHover: tokens.colorBrandBackgroundHover,
     sendBoxBorderTop: `1px solid ${isDark ? "#404040" : "#e0e0e0"}`,
-    botAvatarImage: `${process.env.PUBLIC_URL}/images/og_logo_white.png`,
+    botAvatarImage: `${import.meta.env.BASE_URL}images/og_logo_white.png`,
     userAvatarInitials: "You",
     hideUploadButton: true,
   };
@@ -344,7 +344,7 @@ export const CopilotChat: React.FC = () => {
     <div className={styles.chatPanel}>
       <div className={styles.chatHeader}>
         <div className={styles.headerTitle}>
-          <img src={`${process.env.PUBLIC_URL}/images/og_logo_white.png`} alt="My Work" className={styles.headerImg} />
+          <img src={`${import.meta.env.BASE_URL}images/og_logo_white.png`} alt="My Work" className={styles.headerImg} />
           <Text weight="semibold" style={{ color: "white" }}>
             My Work
           </Text>
