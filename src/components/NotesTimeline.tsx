@@ -3,13 +3,11 @@ import {
   makeStyles,
   shorthands,
   tokens,
-  Text,
   Button,
   Textarea,
   Spinner,
   Caption1,
   Tooltip,
-  Badge,
 } from "@fluentui/react-components";
 import {
   Attach16Regular,
@@ -31,12 +29,6 @@ const useStyles = makeStyles({
     display: "flex",
     flexDirection: "column",
     height: "100%",
-  },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: "12px",
   },
   notesList: {
     display: "flex",
@@ -60,8 +52,7 @@ const useStyles = makeStyles({
     marginBottom: "6px",
   },
   noteDate: {
-    fontSize: "10px",
-    fontFamily: tokens.fontFamilyMonospace,
+    fontSize: "12px",
     color: tokens.colorNeutralForeground3,
   },
   noteActions: {
@@ -255,15 +246,6 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
 
   return (
     <div className={styles.container}>
-      <div className={styles.header}>
-        <Text weight="semibold">Notes</Text>
-        {annotations.length > 0 && (
-          <Badge appearance="filled" color="informative" size="small">
-            {annotations.length}
-          </Badge>
-        )}
-      </div>
-
       <div className={styles.notesList}>
         {loading ? (
           <Spinner size="small" />

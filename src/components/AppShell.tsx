@@ -39,10 +39,14 @@ import {
   Grid24Filled,
   Sparkle24Regular,
   Sparkle24Filled,
+  Search20Regular,
 } from "@fluentui/react-icons";
 import { useMsal } from "@azure/msal-react";
 import { useTheme } from "../context/ThemeContext";
 import { NotificationProvider } from "../context/NotificationContext";
+import { RecordPanelProvider } from "../context/RecordPanelContext";
+import { RecordPanelHost } from "../panels/RecordPanelHost";
+import { CommandBar } from "./CommandBar";
 import { CopilotChat } from "./CopilotChat";
 
 const SIDEBAR_WIDTH = 188;
@@ -156,14 +160,14 @@ const useStyles = makeStyles({
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    ...shorthands.padding("10px", "6px"),
+    ...shorthands.padding("8px", "16px"),
     backgroundColor: tokens.colorNeutralBackground1,
     borderBottom: `1px solid ${tokens.colorNeutralStroke1}`,
     minHeight: "48px",
   },
   pageContent: {
     flexGrow: 1,
-    ...shorthands.padding("20px", "5px"),
+    ...shorthands.padding("20px", "16px"),
     // Lets the last row scroll clear of the floating chat button
     paddingBottom: "84px",
     overflow: "auto",
@@ -175,12 +179,60 @@ const useStyles = makeStyles({
   },
   sectionLabel: {
     ...shorthands.padding("8px", "10px", "4px"),
-    fontSize: "10px",
+    fontSize: "12px",
     fontWeight: "600",
-    fontFamily: tokens.fontFamilyMonospace,
     color: tokens.colorNeutralForeground3,
-    textTransform: "none",
-    letterSpacing: "1.5px",
+  },
+  searchTrigger: {
+    display: "flex",
+    alignItems: "center",
+    ...shorthands.gap("8px"),
+    width: "320px",
+    maxWidth: "40vw",
+    height: "32px",
+    ...shorthands.padding("0", "10px"),
+    ...shorthands.borderRadius("6px"),
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
+    backgroundColor: tokens.colorNeutralBackground2,
+    color: tokens.colorNeutralForeground3,
+    fontFamily: tokens.fontFamilyBase,
+    fontSize: "13px",
+    cursor: "pointer",
+    ":hover": {
+      backgroundColor: tokens.colorNeutralBackground2Hover,
+      color: tokens.colorNeutralForeground1,
+    },
+    ":focus-visible": {
+      outline: `2px solid ${tokens.colorStrokeFocus2}`,
+      outlineOffset: "1px",
+    },
+    "@media (max-width: 720px)": {
+      width: "auto",
+    },
+  },
+  searchTriggerText: {
+    flexGrow: 1,
+    textAlign: "left",
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+    "@media (max-width: 720px)": {
+      display: "none",
+    },
+  },
+  shortcut: {
+    fontSize: "12px",
+    ...shorthands.padding("1px", "6px"),
+    ...shorthands.borderRadius("4px"),
+    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    "@media (max-width: 720px)": {
+      display: "none",
+    },
+  },
+  topBarRight: {
+    display: "flex",
+    alignItems: "center",
+    ...shorthands.gap("16px"),
   },
   sectionDivider: {
     ...shorthands.margin("6px", "0"),
@@ -193,7 +245,6 @@ interface NavItem {
   path: string;
   icon: React.ReactElement;
   iconActive: React.ReactElement;
-  color?: string;
 }
 
 interface NavSection {
@@ -203,15 +254,14 @@ interface NavSection {
 
 const navSections: NavSection[] = [
   {
-    label: "insights",
+    label: "overview",
     items: [
       {
-        key: "dashboard",
-        label: "dashboard",
+        key: "home",
+        label: "home",
         path: "/",
         icon: <Home24Regular />,
         iconActive: <Home24Filled />,
-        color: "#4a9eff",
       },
       {
         key: "board",
@@ -219,7 +269,6 @@ const navSections: NavSection[] = [
         path: "/board",
         icon: <Grid24Regular />,
         iconActive: <Grid24Filled />,
-        color: "#4a9eff",
       },
     ],
   },
@@ -232,7 +281,6 @@ const navSections: NavSection[] = [
         path: "/tasks",
         icon: <CheckboxChecked24Regular />,
         iconActive: <CheckboxChecked24Filled />,
-        color: "#f87171",
       },
       {
         key: "personal",
@@ -240,7 +288,6 @@ const navSections: NavSection[] = [
         path: "/personal",
         icon: <Sparkle24Regular />,
         iconActive: <Sparkle24Filled />,
-        color: "#22d3ee",
       },
       {
         key: "ideas",
@@ -248,7 +295,6 @@ const navSections: NavSection[] = [
         path: "/ideas",
         icon: <LightbulbFilament24Regular />,
         iconActive: <LightbulbFilament24Filled />,
-        color: "#a78bfa",
       },
       {
         key: "summaries",
@@ -256,7 +302,6 @@ const navSections: NavSection[] = [
         path: "/summaries",
         icon: <PeopleTeam24Regular />,
         iconActive: <PeopleTeam24Filled />,
-        color: "#fb923c",
       },
     ],
   },
@@ -269,7 +314,6 @@ const navSections: NavSection[] = [
         path: "/accounts",
         icon: <Building24Regular />,
         iconActive: <Building24Filled />,
-        color: "#3dd68c",
       },
       {
         key: "contacts",
@@ -277,7 +321,6 @@ const navSections: NavSection[] = [
         path: "/contacts",
         icon: <Person24Regular />,
         iconActive: <Person24Filled />,
-        color: "#22d3ee",
       },
       {
         key: "projects",
@@ -285,7 +328,6 @@ const navSections: NavSection[] = [
         path: "/projects",
         icon: <Briefcase24Regular />,
         iconActive: <Briefcase24Filled />,
-        color: "#e879f9",
       },
     ],
   },
@@ -298,7 +340,6 @@ const navSections: NavSection[] = [
         path: "/impacts",
         icon: <Flash24Regular />,
         iconActive: <Flash24Filled />,
-        color: "#f59e0b",
       },
     ],
   },
@@ -317,7 +358,7 @@ const navSections: NavSection[] = [
 ];
 
 const pageTitles: Record<string, string> = {
-  "/": "dashboard",
+  "/": "home",
   "/board": "my board",
   "/accounts": "accounts",
   "/contacts": "contacts",
@@ -330,20 +371,6 @@ const pageTitles: Record<string, string> = {
   "/about": "about this site",
 };
 
-const pageIcons: Record<string, { icon: React.ReactNode; color: string }> = {
-  "/": { icon: <Home24Filled />, color: "#4a9eff" },
-  "/board": { icon: <Grid24Filled />, color: "#4a9eff" },
-  "/tasks": { icon: <CheckboxChecked24Filled />, color: "#f87171" },
-  "/ideas": { icon: <LightbulbFilament24Filled />, color: "#a78bfa" },
-  "/personal": { icon: <Sparkle24Filled />, color: "#22d3ee" },
-  "/impacts": { icon: <Flash24Filled />, color: "#f59e0b" },
-  "/accounts": { icon: <Building24Filled />, color: "#3dd68c" },
-  "/contacts": { icon: <Person24Filled />, color: "#22d3ee" },
-  "/projects": { icon: <Briefcase24Filled />, color: "#e879f9" },
-  "/summaries": { icon: <PeopleTeam24Filled />, color: "#fb923c" },
-  "/about": { icon: <Info24Filled />, color: "#4a9eff" },
-};
-
 export const AppShell: React.FC = () => {
   const styles = useStyles();
   const navigate = useNavigate();
@@ -351,6 +378,8 @@ export const AppShell: React.FC = () => {
   const { instance, accounts } = useMsal();
   const { isDark, toggleTheme } = useTheme();
   const [expanded, setExpanded] = useState(true);
+  const [isCommandBarOpen, setIsCommandBarOpen] = useState(false);
+  const shortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318K" : "Ctrl K";
 
   const currentAccount = accounts[0];
   const displayName = currentAccount?.name ?? "User";
@@ -369,6 +398,8 @@ export const AppShell: React.FC = () => {
   };
 
   return (
+    <NotificationProvider>
+    <RecordPanelProvider>
     <div className={styles.root}>
       {/* Sidebar */}
       <nav
@@ -415,7 +446,7 @@ export const AppShell: React.FC = () => {
                       className={`${styles.navItem} ${isActive ? styles.navItemActive : ""}`}
                       onClick={() => navigate(item.path)}
                     >
-                      <span className={styles.navIcon} style={{ color: item.color }}>
+                      <span className={styles.navIcon}>
                         {isActive ? item.iconActive : item.icon}
                       </span>
                       {expanded && <span>{item.label}</span>}
@@ -438,8 +469,9 @@ export const AppShell: React.FC = () => {
                   {displayName}
                 </Text>
                 <Text
-                  size={100}
+                  size={200}
                   style={{ color: tokens.colorNeutralForeground3 }}
+                  title={currentAccount?.username ?? ""}
                   block
                   truncate
                 >
@@ -462,35 +494,44 @@ export const AppShell: React.FC = () => {
       {/* Main Content */}
       <div className={styles.mainContent}>
         <header className={styles.topBar}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            {pageIcons[currentPath] && (
-              <span style={{ display: "flex", color: pageIcons[currentPath].color }}>
-                {pageIcons[currentPath].icon}
-              </span>
-            )}
-            <Text size={500} weight="semibold">
-              {pageTitle}
-            </Text>
-          </div>
-          <div className={styles.themeToggle}>
-            <WeatherSunny24Regular />
-            <Switch
-              checked={isDark}
-              onChange={toggleTheme}
-              aria-label="Toggle dark mode"
-            />
-            <WeatherMoon24Regular />
+          <Text as="h1" size={500} weight="semibold">
+            {pageTitle}
+          </Text>
+          <div className={styles.topBarRight}>
+            <button
+              type="button"
+              className={styles.searchTrigger}
+              onClick={() => setIsCommandBarOpen(true)}
+              aria-label={`Search or create (${shortcutLabel})`}
+            >
+              <Search20Regular aria-hidden="true" />
+              <span className={styles.searchTriggerText}>Search or create</span>
+              <span className={styles.shortcut} aria-hidden="true">{shortcutLabel}</span>
+            </button>
+            <div className={styles.themeToggle}>
+              <WeatherSunny24Regular />
+              <Switch
+                checked={isDark}
+                onChange={toggleTheme}
+                aria-label="Toggle dark mode"
+              />
+              <WeatherMoon24Regular />
+            </div>
           </div>
         </header>
         <main className={styles.pageContent}>
-          <NotificationProvider>
-            <Outlet />
-          </NotificationProvider>
+          <Outlet />
         </main>
       </div>
+
+      {/* Records open here, over whatever page is showing */}
+      <RecordPanelHost />
+      <CommandBar open={isCommandBarOpen} onOpenChange={setIsCommandBarOpen} />
 
       {/* Copilot Chat */}
       <CopilotChat />
     </div>
+    </RecordPanelProvider>
+    </NotificationProvider>
   );
 };

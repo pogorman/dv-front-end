@@ -8,6 +8,7 @@ import {
   Button,
   Input,
   Label,
+  Link,
   Text,
   Subtitle1,
   Caption1,
@@ -21,6 +22,7 @@ import {
   Dropdown,
   Option,
   Textarea,
+  Tooltip,
   DataGrid,
   DataGridHeader,
   DataGridHeaderCell,
@@ -33,10 +35,7 @@ import {
 import {
   Add24Regular,
   Search24Regular,
-  Briefcase24Filled,
-  Edit24Regular,
-  Delete24Regular,
-  Dismiss24Regular,
+  Archive20Regular,
   TextBulletListLtr20Regular,
   Grid20Regular,
 } from "@fluentui/react-icons";
@@ -44,38 +43,20 @@ import { Project, Account } from "../types";
 import {
   getProjects,
   createProject,
-  updateProject,
   deactivateProject,
   getAccounts,
 } from "../services/dataverseService";
-import { NotesTimeline } from "../components/NotesTimeline";
+import { Pill } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { getTileBackground, getTileColor, setTileColor, clearTileColor } from "../utils/tileColors";
-import TileColorPicker from "../components/TileColorPicker";
-
-const renderBadge = (label: string, colors: { bg: string; text: string }) => (
-  <span style={{
-    display: "inline-block",
-    padding: "2px 8px",
-    borderRadius: "4px",
-    fontSize: "12px",
-    fontWeight: 500,
-    backgroundColor: colors.bg,
-    color: colors.text,
-    whiteSpace: "nowrap",
-  }}>
-    {label}
-  </span>
-);
-
-const accountBadgeColors = { bg: "rgba(74, 158, 255, 0.15)", text: "#4a9eff" };
+import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { unparkItem } from "../utils/parkingLot";
 
 const columnSizes: Record<string, React.CSSProperties> = {
   name: { flex: "3 1 200px", minWidth: 200 },
   description: { flex: "4 1 250px", minWidth: 250 },
   account: { flex: "1.5 1 120px", minWidth: 120 },
-  actions: { flex: "0 0 72px", minWidth: 72 },
+  actions: { flex: "0 0 48px", minWidth: 48 },
 };
 
 const useStyles = makeStyles({
@@ -99,13 +80,7 @@ const useStyles = makeStyles({
     ...shorthands.borderRadius("8px"),
     overflow: "hidden",
     border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderLeft: "3px solid #4a9eff",
     boxShadow: "none",
-  },
-  pageHeader: {
-    display: "flex",
-    alignItems: "center",
-    ...shorthands.gap("10px"),
   },
   formGrid: {
     display: "grid",
@@ -131,32 +106,33 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
   },
   nameLink: {
-    cursor: "pointer",
-    color: tokens.colorBrandForeground1,
-    ":hover": {
-      textDecoration: "underline",
-    },
+    display: "block",
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontWeight: 600,
+    textAlign: "left",
   },
-  viewField: {
-    marginBottom: "16px",
+  // Keeps a long account name inside its cell or tile
+  accountPill: {
+    display: "inline-block",
+    maxWidth: "100%",
+    lineHeight: "22px",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
   },
-  viewGrid: {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    ...shorthands.gap("16px"),
-  },
-  viewLayout: {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    ...shorthands.gap("24px"),
-  },
-  viewDetails: {
+  tilePills: {
     display: "flex",
-    flexDirection: "column",
+    flexWrap: "wrap" as const,
+    ...shorthands.gap("4px"),
   },
-  viewNotes: {
-    display: "flex",
-    flexDirection: "column",
+  tileDescription: {
+    color: tokens.colorNeutralForeground3,
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical" as const,
+    overflow: "hidden",
   },
   tileGrid: {
     display: "flex",
@@ -175,17 +151,16 @@ const useStyles = makeStyles({
     ...shorthands.borderRadius("8px"),
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     cursor: "pointer",
-    transition: "background-color 0.15s ease",
     ":hover": {
       backgroundColor: tokens.colorNeutralBackground1Hover,
     },
   },
   tileName: {
     fontWeight: 600,
-    fontSize: "13px",
+    fontSize: "14px",
     lineHeight: "1.3",
+    textAlign: "left",
     wordBreak: "break-word" as const,
-    paddingRight: "4px",
   },
   tileMeta: {
     display: "flex",
@@ -218,30 +193,27 @@ const emptyForm: FormData = {
 export const Projects: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
   const [projects, setProjects] = useState<Project[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [viewingProject, setViewingProject] = useState<Project | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
     (localStorage.getItem("og-projects-view-mode") as "list" | "tiles") || "list"
   );
-  const [, setColorVersion] = useState(0);
   const toggleViewMode = (mode: "list" | "tiles") => {
     setViewMode(mode);
     localStorage.setItem("og-projects-view-mode", mode);
   };
 
-  const loadProjects = useCallback(async () => {
-    setLoading(true);
+  // quiet = refresh in place, without swapping the list for a spinner
+  const loadProjects = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const data = await getProjects();
       setProjects(data);
@@ -266,46 +238,30 @@ export const Projects: React.FC = () => {
     loadAccounts();
   }, [loadProjects, loadAccounts]);
 
-  // Auto-open new dialog if ?new=true, or view dialog if ?view=<id>
+  // A project was changed in the side panel or on another page, or an account it names was
+  useDataChanged(["project", "account"], () => loadProjects(true));
+  useDataChanged(["account"], loadAccounts);
+
+  // Auto-open the new dialog if ?new=true, or the project's panel if ?view=<id>
   useEffect(() => {
     if (searchParams.get("new") === "true") {
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
     const viewId = searchParams.get("view");
-    if (viewId && projects.length > 0) {
-      const project = projects.find((p) => p.tdvsp_projectid === viewId);
-      if (project) {
-        setViewingProject(project);
-        setViewDialogOpen(true);
-      }
+    if (viewId) {
+      openRecord({ type: "project", id: viewId });
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams, projects]);
+  }, [searchParams, setSearchParams, openRecord]);
 
   const openNew = () => {
-    setEditingId(null);
     setFormData(emptyForm);
     setDialogOpen(true);
   };
 
-  const openView = (project: Project) => {
-    setIsEditing(false);
-    setEditingId(null);
-    setViewingProject(project);
-    setViewDialogOpen(true);
-  };
-
-  const openEdit = (project: Project) => {
-    setViewingProject(project);
-    setViewDialogOpen(true);
-    setEditingId(project.tdvsp_projectid ?? null);
-    setFormData({
-      tdvsp_name: project.tdvsp_name,
-      tdvsp_description: project.tdvsp_description ?? "",
-      accountId: project.tdvsp_Account?.accountid ?? "",
-    });
-    setIsEditing(true);
+  const openProject = (project: Project) => {
+    if (project.tdvsp_projectid) openRecord({ type: "project", id: project.tdvsp_projectid });
   };
 
   const buildProjectPayload = () => {
@@ -330,27 +286,8 @@ export const Projects: React.FC = () => {
       setDialogOpen(false);
       setFormData(emptyForm);
       loadProjects();
+      notifyDataChanged("project");
       notify("Project created");
-    } catch (err) {
-      console.error("Failed to save project:", err);
-      notify("Failed to save project", undefined, "error");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveEdit = async () => {
-    if (!editingId) return;
-    setSaving(true);
-    try {
-      await updateProject(editingId, buildProjectPayload());
-      setIsEditing(false);
-      setEditingId(null);
-      const updatedProjects = await getProjects();
-      setProjects(updatedProjects);
-      const updated = updatedProjects.find((p) => p.tdvsp_projectid === viewingProject?.tdvsp_projectid);
-      if (updated) setViewingProject(updated);
-      notify("Project updated");
     } catch (err) {
       console.error("Failed to save project:", err);
       notify("Failed to save project", undefined, "error");
@@ -363,7 +300,11 @@ export const Projects: React.FC = () => {
     setSaving(true);
     try {
       await deactivateProject(id);
-      loadProjects();
+      // A deactivated record leaves the parking lot too
+      unparkItem(id);
+      notifyDataChanged("parking");
+      loadProjects(true);
+      notifyDataChanged("project");
       notify("Project deactivated");
     } catch (err) {
       console.error("Failed to deactivate project:", err);
@@ -389,15 +330,9 @@ export const Projects: React.FC = () => {
       compare: (a, b) => (a.tdvsp_name ?? "").localeCompare(b.tdvsp_name ?? ""),
       renderHeaderCell: () => "Name",
       renderCell: (item) => (
-        <Text
-          weight="semibold"
-          className={styles.nameLink}
-          onClick={() => openView(item)}
-          style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-          title={item.tdvsp_name}
-        >
+        <Link as="button" className={styles.nameLink} onClick={() => openProject(item)} title={item.tdvsp_name}>
           {item.tdvsp_name}
-        </Text>
+        </Link>
       ),
     }),
     createTableColumn({
@@ -420,42 +355,30 @@ export const Projects: React.FC = () => {
       renderHeaderCell: () => "Account",
       renderCell: (item) =>
         item.tdvsp_Account?.name
-          ? renderBadge(item.tdvsp_Account.name, accountBadgeColors)
+          ? <Pill label={item.tdvsp_Account.name} className={styles.accountPill} />
           : <Text>--</Text>,
     }),
     createTableColumn({
       columnId: "actions",
       renderHeaderCell: () => "",
       renderCell: (item) => (
-        <div style={{ display: "flex", gap: 4 }}>
+        <Tooltip content="Deactivate" relationship="label">
           <Button
             appearance="subtle"
-            icon={<Edit24Regular />}
+            icon={<Archive20Regular />}
             size="small"
-            title="Edit"
-            onClick={() => openEdit(item)}
-          />
-          <Button
-            appearance="subtle"
-            icon={<Delete24Regular />}
-            size="small"
-            title="Deactivate"
             disabled={saving}
             onClick={() =>
               item.tdvsp_projectid && setDeactivateTarget({ id: item.tdvsp_projectid, name: item.tdvsp_name })
             }
           />
-        </div>
+        </Tooltip>
       ),
     }),
   ];
 
   return (
     <div className={styles.container}>
-      <div className={styles.pageHeader}>
-        <Briefcase24Filled style={{ color: "#4a9eff", fontSize: 28 }} />
-        <Subtitle1 style={{ fontFamily: "Inter, monospace", letterSpacing: "0.05em", textTransform: "lowercase" }}>projects</Subtitle1>
-      </div>
       <div className={styles.toolbar}>
         <Input
           className={styles.searchBox}
@@ -549,12 +472,9 @@ export const Projects: React.FC = () => {
         </div>
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
-          <Briefcase24Filled
-            style={{ fontSize: 48, color: "#4a9eff", marginBottom: 16 }}
-          />
-          <Subtitle1>No projects found</Subtitle1>
+          <Subtitle1>{projects.length === 0 ? "No projects yet" : "No projects match"}</Subtitle1>
           <Caption1 style={{ marginTop: 8 }}>
-            Create your first project to get started.
+            {projects.length === 0 ? "Add one with New Project, or press Ctrl+K from anywhere." : "Try a different search."}
           </Caption1>
         </div>
       ) : viewMode === "list" ? (
@@ -590,116 +510,23 @@ export const Projects: React.FC = () => {
       ) : (
         <div className={styles.tileGrid}>
           {filtered.map((project) => (
-            <div key={project.tdvsp_projectid} className={`${styles.tile} tile-color-host`} onClick={() => openView(project)} style={{ position: "relative", backgroundColor: getTileBackground("project", project.tdvsp_projectid!) }}>
-              <TileColorPicker currentColor={getTileColor("project", project.tdvsp_projectid!)} onColorChange={(color) => { if (color) { setTileColor("project", project.tdvsp_projectid!, color); } else { clearTileColor("project", project.tdvsp_projectid!); } setColorVersion((v) => v + 1); }} />
-              <Text className={styles.tileName}>{project.tdvsp_name}</Text>
+            // The whole tile opens the project for the mouse; the name is the button for the keyboard
+            <div key={project.tdvsp_projectid} className={styles.tile} onClick={() => openProject(project)}>
+              <Link as="button" className={styles.tileName} onClick={() => openProject(project)}>
+                {project.tdvsp_name}
+              </Link>
               <div className={styles.tileMeta}>
-                {project.tdvsp_Account?.name && renderBadge(project.tdvsp_Account.name, accountBadgeColors)}
-                {project.tdvsp_description && <Caption1 style={{ color: tokens.colorNeutralForeground3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }}>{project.tdvsp_description}</Caption1>}
+                {project.tdvsp_description && <Caption1 className={styles.tileDescription}>{project.tdvsp_description}</Caption1>}
+                {project.tdvsp_Account?.name && (
+                  <div className={styles.tilePills}>
+                    <Pill label={project.tdvsp_Account.name} className={styles.accountPill} />
+                  </div>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
-
-      {/* View Dialog */}
-      <Dialog open={viewDialogOpen} onOpenChange={(_, d) => { setViewDialogOpen(d.open); if (!d.open) { setIsEditing(false); setEditingId(null); } }}>
-        <DialogSurface style={{ maxWidth: "70vw", width: "70vw" }}>
-          <DialogBody>
-            <DialogTitle
-              action={
-                <Button
-                  appearance="subtle"
-                  icon={<Dismiss24Regular />}
-                  onClick={() => setViewDialogOpen(false)}
-                />
-              }
-            >
-              Project Details
-            </DialogTitle>
-            <DialogContent>
-              {viewingProject && (
-                <div className={styles.viewLayout}>
-                  <div className={styles.viewDetails}>
-                    <div className={styles.viewField}>
-                      <Label>Name</Label>
-                      {isEditing ? (
-                        <Input
-                          value={formData.tdvsp_name}
-                          onChange={(_, d) => setFormData({ ...formData, tdvsp_name: d.value })}
-                        />
-                      ) : (
-                        <Text block size={400} weight="semibold">
-                          {viewingProject.tdvsp_name}
-                        </Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Description</Label>
-                      {isEditing ? (
-                        <Textarea
-                          value={formData.tdvsp_description}
-                          onChange={(_, d) => setFormData({ ...formData, tdvsp_description: d.value })}
-                          rows={3}
-                          resize="vertical"
-                        />
-                      ) : (
-                        <Text block size={400} style={{ whiteSpace: "pre-wrap" }}>
-                          {viewingProject.tdvsp_description || "--"}
-                        </Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Account</Label>
-                      {isEditing ? (
-                        <Dropdown
-                          placeholder="Select account"
-                          value={accounts.find((a) => a.accountid === formData.accountId)?.name ?? ""}
-                          onOptionSelect={(_, d) => setFormData({ ...formData, accountId: d.optionValue ?? "" })}
-                        >
-                          <Option value="" text="(None)">(None)</Option>
-                          {accounts.map((a) => (
-                            <Option key={a.accountid} value={a.accountid!} text={a.name}>{a.name}</Option>
-                          ))}
-                        </Dropdown>
-                      ) : (
-                        viewingProject.tdvsp_Account?.name
-                          ? renderBadge(viewingProject.tdvsp_Account.name, accountBadgeColors)
-                          : <Text block size={400}>--</Text>
-                      )}
-                    </div>
-                  </div>
-                  <div className={styles.viewNotes}>
-                    <NotesTimeline
-                      entityId={viewingProject.tdvsp_projectid!}
-                      odataBindKey="objectid_tdvsp_project@odata.bind"
-                      entitySetPath="/tdvsp_projects"
-                    />
-                  </div>
-                </div>
-              )}
-            </DialogContent>
-            <DialogActions>
-              {isEditing ? (
-                <>
-                  <Button appearance="secondary" disabled={saving} onClick={() => { setIsEditing(false); setEditingId(null); }}>Cancel</Button>
-                  <Button appearance="primary" onClick={handleSaveEdit} disabled={saving}>
-                    {saving ? <><Spinner size="tiny" /> Saving...</> : "Save"}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  appearance="primary"
-                  icon={<Edit24Regular />}
-                  onClick={() => viewingProject && openEdit(viewingProject)}
-                >
-                  Edit
-                </Button>
-              )}
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
 
       <ConfirmDeactivateDialog
         target={deactivateTarget}

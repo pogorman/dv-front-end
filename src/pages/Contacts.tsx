@@ -8,6 +8,7 @@ import {
   Button,
   Input,
   Label,
+  Link,
   Text,
   Subtitle1,
   Caption1,
@@ -20,6 +21,7 @@ import {
   Spinner,
   Dropdown,
   Option,
+  Tooltip,
   DataGrid,
   DataGridHeader,
   DataGridHeaderCell,
@@ -32,52 +34,21 @@ import {
 import {
   Add24Regular,
   Search24Regular,
-  Edit24Regular,
-  Delete24Regular,
-  Dismiss24Regular,
-  LightbulbFilament20Filled,
-  Person24Filled,
+  Archive20Regular,
   TextBulletListLtr20Regular,
   Grid20Regular,
 } from "@fluentui/react-icons";
-import { Customer, Account, Idea, ideaCategoryLabels } from "../types";
+import { Customer, Account } from "../types";
 import {
   getCustomers,
   createCustomer,
-  updateCustomer,
   deactivateContact,
   getAccounts,
-  getIdeasByContact,
 } from "../services/dataverseService";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-
-const renderBadge = (label: string, colors: { bg: string; text: string }) => (
-  <span style={{
-    display: "inline-block",
-    padding: "2px 8px",
-    borderRadius: "4px",
-    fontSize: "12px",
-    fontWeight: 500,
-    backgroundColor: colors.bg,
-    color: colors.text,
-    whiteSpace: "nowrap",
-  }}>
-    {label}
-  </span>
-);
-
-const categoryColors: Record<number, { bg: string; text: string }> = {
-  468510000: { bg: "rgba(167, 139, 250, 0.15)", text: "#a78bfa" },
-  468510001: { bg: "rgba(61, 214, 140, 0.15)", text: "#3dd68c" },
-  468510002: { bg: "rgba(74, 158, 255, 0.15)", text: "#4a9eff" },
-  468510003: { bg: "rgba(245, 158, 11, 0.15)", text: "#f59e0b" },
-  468510004: { bg: "rgba(34, 211, 238, 0.15)", text: "#22d3ee" },
-  468510005: { bg: "rgba(96, 165, 250, 0.15)", text: "#60a5fa" },
-  468510006: { bg: "rgba(244, 114, 182, 0.15)", text: "#f472b6" },
-  468510007: { bg: "rgba(156, 163, 175, 0.15)", text: "#9ca3af" },
-  468510008: { bg: "rgba(107, 114, 128, 0.15)", text: "#6b7280" },
-};
+import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { unparkItem } from "../utils/parkingLot";
 
 const useStyles = makeStyles({
   container: {
@@ -95,17 +66,11 @@ const useStyles = makeStyles({
   searchBox: {
     minWidth: "280px",
   },
-  pageHeader: {
-    display: "flex",
-    alignItems: "center",
-    ...shorthands.gap("10px"),
-  },
   card: {
     ...shorthands.padding("0px"),
     ...shorthands.borderRadius("8px"),
     overflow: "hidden" as const,
     border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderLeft: "3px solid #22d3ee",
     boxShadow: "none",
   },
   formGrid: {
@@ -129,48 +94,22 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
   },
   nameLink: {
-    cursor: "pointer",
-    color: tokens.colorBrandForeground1,
-    ":hover": {
-      textDecoration: "underline",
-    },
+    display: "block",
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontWeight: 600,
+    textAlign: "left",
   },
-  viewField: {
-    marginBottom: "16px",
+  cellText: {
+    display: "block",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
-  viewGrid: {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    ...shorthands.gap("16px"),
-  },
-  relatedSection: {
-    marginTop: "20px",
-    gridColumn: "1 / -1",
-  },
-  relatedHeader: {
-    display: "flex",
-    alignItems: "center",
-    ...shorthands.gap("8px"),
-    marginBottom: "8px",
-  },
-  relatedList: {
-    display: "flex",
-    flexDirection: "column",
-    ...shorthands.gap("8px"),
-    maxHeight: "200px",
-    overflowY: "auto",
-  },
-  relatedItem: {
-    ...shorthands.padding("8px", "12px"),
-    backgroundColor: tokens.colorNeutralBackground2,
-    ...shorthands.borderRadius("6px"),
-  },
-  badge: {
-    ...shorthands.padding("2px", "8px"),
-    ...shorthands.borderRadius("4px"),
-    backgroundColor: tokens.colorBrandBackground2,
-    color: tokens.colorBrandForeground2,
-    fontSize: "12px",
+  muted: {
+    color: tokens.colorNeutralForeground3,
   },
   tileGrid: {
     display: "flex",
@@ -196,10 +135,10 @@ const useStyles = makeStyles({
   },
   tileName: {
     fontWeight: 600,
-    fontSize: "13px",
+    fontSize: "14px",
     lineHeight: "1.3",
+    textAlign: "left",
     wordBreak: "break-word" as const,
-    paddingRight: "4px",
   },
   tileMeta: {
     display: "flex",
@@ -207,6 +146,8 @@ const useStyles = makeStyles({
     ...shorthands.gap("4px"),
     width: "100%",
     marginTop: "8px",
+    // Long email addresses wrap instead of spilling out of the tile
+    overflowWrap: "anywhere",
   },
   viewToggle: {
     display: "flex",
@@ -216,6 +157,11 @@ const useStyles = makeStyles({
     ...shorthands.padding("2px"),
   },
 });
+
+// Only the actions column has a fixed width; the others share the rest
+const columnSizes: Record<string, React.CSSProperties> = {
+  actions: { flex: "0 0 48px", minWidth: 48 },
+};
 
 interface FormData {
   firstname: string;
@@ -235,22 +181,21 @@ const emptyForm: FormData = {
   accountId: "",
 };
 
+function fullName(contact: Customer): string {
+  return [contact.firstname, contact.lastname].filter(Boolean).join(" ");
+}
+
 export const Contacts: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
   const [contacts, setContacts] = useState<Customer[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [viewingContact, setViewingContact] = useState<Customer | null>(null);
-  const [relatedIdeas, setRelatedIdeas] = useState<Idea[]>([]);
-  const [loadingRelated, setLoadingRelated] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
@@ -262,8 +207,9 @@ export const Contacts: React.FC = () => {
     localStorage.setItem("og-contacts-view-mode", mode);
   };
 
-  const loadContacts = useCallback(async () => {
-    setLoading(true);
+  // quiet = refresh in place, without swapping the list for a spinner
+  const loadContacts = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const data = await getCustomers();
       setContacts(data);
@@ -288,60 +234,30 @@ export const Contacts: React.FC = () => {
     loadAccounts();
   }, [loadContacts, loadAccounts]);
 
-  // Auto-open new dialog if ?new=true
+  // A contact was changed in the side panel or on another page
+  useDataChanged(["contact"], () => loadContacts(true));
+  useDataChanged(["account"], loadAccounts);
+
+  // Auto-open the new dialog if ?new=true, or the contact's panel if ?view=<id>
   useEffect(() => {
     if (searchParams.get("new") === "true") {
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
-
-  const loadRelatedRecords = useCallback(async (contactId: string) => {
-    setLoadingRelated(true);
-    try {
-      const ideas = await getIdeasByContact(contactId);
-      setRelatedIdeas(ideas);
-    } catch (err) {
-      console.error("Failed to load related records:", err);
-    } finally {
-      setLoadingRelated(false);
+    const viewId = searchParams.get("view");
+    if (viewId) {
+      openRecord({ type: "contact", id: viewId });
+      setSearchParams({}, { replace: true });
     }
-  }, []);
-
-  useEffect(() => {
-    if (viewingContact?.contactid) {
-      loadRelatedRecords(viewingContact.contactid);
-    } else {
-      setRelatedIdeas([]);
-    }
-  }, [viewingContact, loadRelatedRecords]);
+  }, [searchParams, setSearchParams, openRecord]);
 
   const openNew = () => {
-    setEditingId(null);
     setFormData(emptyForm);
     setDialogOpen(true);
   };
 
-  const openView = (contact: Customer) => {
-    setIsEditing(false);
-    setEditingId(null);
-    setViewingContact(contact);
-    setViewDialogOpen(true);
-  };
-
-  const openEdit = (contact: Customer) => {
-    setViewingContact(contact);
-    setViewDialogOpen(true);
-    setEditingId(contact.contactid ?? null);
-    setFormData({
-      firstname: contact.firstname,
-      lastname: contact.lastname,
-      emailaddress1: contact.emailaddress1,
-      telephone1: contact.telephone1,
-      jobtitle: contact.jobtitle,
-      accountId: contact.parentcustomerid_account?.accountid ?? "",
-    });
-    setIsEditing(true);
+  const openContact = (contact: Customer) => {
+    if (contact.contactid) openRecord({ type: "contact", id: contact.contactid });
   };
 
   const buildContactPayload = () => {
@@ -372,27 +288,8 @@ export const Contacts: React.FC = () => {
       setDialogOpen(false);
       setFormData(emptyForm);
       loadContacts();
+      notifyDataChanged("contact");
       notify("Contact created");
-    } catch (err) {
-      console.error("Failed to save contact:", err);
-      notify("Failed to save contact", undefined, "error");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveEdit = async () => {
-    if (!editingId) return;
-    setSaving(true);
-    try {
-      await updateCustomer(editingId, buildContactPayload());
-      setIsEditing(false);
-      setEditingId(null);
-      const updatedContacts = await getCustomers();
-      setContacts(updatedContacts);
-      const updated = updatedContacts.find((c) => c.contactid === viewingContact?.contactid);
-      if (updated) setViewingContact(updated);
-      notify("Contact updated");
     } catch (err) {
       console.error("Failed to save contact:", err);
       notify("Failed to save contact", undefined, "error");
@@ -405,7 +302,11 @@ export const Contacts: React.FC = () => {
     setSaving(true);
     try {
       await deactivateContact(id);
-      loadContacts();
+      // A deactivated record leaves the parking lot too
+      unparkItem(id);
+      notifyDataChanged("parking");
+      loadContacts(true);
+      notifyDataChanged("contact");
       notify("Contact deactivated");
     } catch (err) {
       console.error("Failed to deactivate contact:", err);
@@ -427,6 +328,13 @@ export const Contacts: React.FC = () => {
     );
   });
 
+  // Plain text for a cell, cut short with "..." when the column is too narrow
+  const textCell = (value?: string | null) => (
+    <Text className={styles.cellText} title={value || undefined}>
+      {value || "--"}
+    </Text>
+  );
+
   const columns: TableColumnDefinition<Customer>[] = [
     createTableColumn({
       columnId: "name",
@@ -434,66 +342,50 @@ export const Contacts: React.FC = () => {
         (a.lastname ?? "").localeCompare(b.lastname ?? ""),
       renderHeaderCell: () => "Name",
       renderCell: (item) => (
-        <Text
-          weight="semibold"
-          className={styles.nameLink}
-          onClick={() => openView(item)}
-        >
-          {item.firstname} {item.lastname}
-        </Text>
+        <Link as="button" className={styles.nameLink} onClick={() => openContact(item)} title={fullName(item)}>
+          {fullName(item)}
+        </Link>
       ),
     }),
     createTableColumn({
       columnId: "email",
       renderHeaderCell: () => "Email",
-      renderCell: (item) => item.emailaddress1 ?? "--",
+      renderCell: (item) => textCell(item.emailaddress1),
     }),
     createTableColumn({
       columnId: "phone",
       renderHeaderCell: () => "Phone",
-      renderCell: (item) => item.telephone1 ?? "--",
+      renderCell: (item) => textCell(item.telephone1),
     }),
     createTableColumn({
       columnId: "jobtitle",
       renderHeaderCell: () => "Job Title",
-      renderCell: (item) => item.jobtitle ?? "--",
+      renderCell: (item) => textCell(item.jobtitle),
     }),
     createTableColumn({
       columnId: "account",
       renderHeaderCell: () => "Account",
-      renderCell: (item) => item.parentcustomerid_account?.name ?? "--",
+      renderCell: (item) => textCell(item.parentcustomerid_account?.name),
     }),
     createTableColumn({
       columnId: "actions",
-      renderHeaderCell: () => "Actions",
+      renderHeaderCell: () => "",
       renderCell: (item) => (
-        <div style={{ display: "flex", gap: 4 }}>
+        <Tooltip content="Deactivate" relationship="label">
           <Button
             appearance="subtle"
-            icon={<Edit24Regular />}
+            icon={<Archive20Regular />}
             size="small"
-            title="Edit"
-            onClick={() => openEdit(item)}
-          />
-          <Button
-            appearance="subtle"
-            icon={<Delete24Regular />}
-            size="small"
-            title="Deactivate"
             disabled={saving}
-            onClick={() => item.contactid && setDeactivateTarget({ id: item.contactid, name: `${item.firstname} ${item.lastname}` })}
+            onClick={() => item.contactid && setDeactivateTarget({ id: item.contactid, name: fullName(item) })}
           />
-        </div>
+        </Tooltip>
       ),
     }),
   ];
 
   return (
     <div className={styles.container}>
-      <div className={styles.pageHeader}>
-        <Person24Filled style={{ color: "#22d3ee", fontSize: 28 }} />
-        <Subtitle1 style={{ fontFamily: "Inter, monospace", letterSpacing: "0.05em", textTransform: "lowercase" as const }}>contacts</Subtitle1>
-      </div>
       <div className={styles.toolbar}>
         <Input
           className={styles.searchBox}
@@ -608,170 +500,17 @@ export const Contacts: React.FC = () => {
         </Dialog>
       </div>
 
-      {/* View Dialog */}
-      <Dialog open={viewDialogOpen} onOpenChange={(_, d) => { setViewDialogOpen(d.open); if (!d.open) { setIsEditing(false); setEditingId(null); } }}>
-        <DialogSurface>
-          <DialogBody>
-            <DialogTitle
-              action={
-                <Button
-                  appearance="subtle"
-                  icon={<Dismiss24Regular />}
-                  onClick={() => setViewDialogOpen(false)}
-                />
-              }
-            >
-              Contact Details
-            </DialogTitle>
-            <DialogContent>
-              {viewingContact && (
-                <div className={styles.viewGrid}>
-                  <div className={styles.viewField}>
-                    <Label>First Name</Label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.firstname}
-                        onChange={(_, d) => setFormData({ ...formData, firstname: d.value })}
-                      />
-                    ) : (
-                      <Text block size={400} weight="semibold">
-                        {viewingContact.firstname || "--"}
-                      </Text>
-                    )}
-                  </div>
-                  <div className={styles.viewField}>
-                    <Label>Last Name</Label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.lastname}
-                        onChange={(_, d) => setFormData({ ...formData, lastname: d.value })}
-                      />
-                    ) : (
-                      <Text block size={400} weight="semibold">
-                        {viewingContact.lastname || "--"}
-                      </Text>
-                    )}
-                  </div>
-                  <div className={styles.viewField}>
-                    <Label>Email</Label>
-                    {isEditing ? (
-                      <Input
-                        type="email"
-                        value={formData.emailaddress1}
-                        onChange={(_, d) => setFormData({ ...formData, emailaddress1: d.value })}
-                      />
-                    ) : (
-                      <Text block size={400}>
-                        {viewingContact.emailaddress1 || "--"}
-                      </Text>
-                    )}
-                  </div>
-                  <div className={styles.viewField}>
-                    <Label>Phone</Label>
-                    {isEditing ? (
-                      <Input
-                        type="tel"
-                        value={formData.telephone1}
-                        onChange={(_, d) => setFormData({ ...formData, telephone1: d.value })}
-                      />
-                    ) : (
-                      <Text block size={400}>
-                        {viewingContact.telephone1 || "--"}
-                      </Text>
-                    )}
-                  </div>
-                  <div className={styles.viewField}>
-                    <Label>Job Title</Label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.jobtitle}
-                        onChange={(_, d) => setFormData({ ...formData, jobtitle: d.value })}
-                      />
-                    ) : (
-                      <Text block size={400}>
-                        {viewingContact.jobtitle || "--"}
-                      </Text>
-                    )}
-                  </div>
-                  <div className={styles.viewField}>
-                    <Label>Account</Label>
-                    {isEditing ? (
-                      <Dropdown
-                        placeholder="Select account"
-                        value={accounts.find((a) => a.accountid === formData.accountId)?.name ?? ""}
-                        onOptionSelect={(_, d) => setFormData({ ...formData, accountId: d.optionValue ?? "" })}
-                      >
-                        {accounts.map((a) => (
-                          <Option key={a.accountid} value={a.accountid!}>{a.name}</Option>
-                        ))}
-                      </Dropdown>
-                    ) : (
-                      <Text block size={400}>
-                        {viewingContact.parentcustomerid_account?.name || "--"}
-                      </Text>
-                    )}
-                  </div>
-
-                  {/* Related Ideas */}
-                  <div className={styles.relatedSection}>
-                    <div className={styles.relatedHeader}>
-                      <LightbulbFilament20Filled style={{ color: "#a78bfa" }} />
-                      <Subtitle1>Ideas</Subtitle1>
-                      <span className={styles.badge}>{relatedIdeas.length}</span>
-                    </div>
-                    {loadingRelated ? (
-                      <Spinner size="small" />
-                    ) : relatedIdeas.length === 0 ? (
-                      <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>No ideas</Caption1>
-                    ) : (
-                      <div className={styles.relatedList}>
-                        {relatedIdeas.map((idea) => (
-                          <div key={idea.tdvsp_ideaid} className={styles.relatedItem}>
-                            <Text weight="semibold">{idea.tdvsp_name}</Text>
-                            {idea.tdvsp_category != null && categoryColors[idea.tdvsp_category] && (
-                              <span style={{ marginLeft: 8 }}>{renderBadge(ideaCategoryLabels[idea.tdvsp_category] ?? "", categoryColors[idea.tdvsp_category])}</span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </DialogContent>
-            <DialogActions>
-              {isEditing ? (
-                <>
-                  <Button appearance="secondary" disabled={saving} onClick={() => { setIsEditing(false); setEditingId(null); }}>Cancel</Button>
-                  <Button appearance="primary" onClick={handleSaveEdit} disabled={saving || !formData.firstname.trim() || !formData.lastname.trim()}>
-                    {saving ? <><Spinner size="tiny" /> Saving...</> : "Save"}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  appearance="primary"
-                  icon={<Edit24Regular />}
-                  onClick={() => viewingContact && openEdit(viewingContact)}
-                >
-                  Edit
-                </Button>
-              )}
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
-
       {loading ? (
-        <div style={{ display: "flex", justifyContent: "center", padding: 32 }}>
+        <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
           <Spinner label="Loading contacts..." />
         </div>
       ) : filteredContacts.length === 0 ? (
         <div className={styles.emptyState}>
-          <Subtitle1>No contacts found</Subtitle1>
+          <Subtitle1>{contacts.length === 0 ? "No contacts yet" : "No contacts match"}</Subtitle1>
           <Caption1 style={{ marginTop: 8 }}>
             {contacts.length === 0
-              ? "Add your first contact to get started."
-              : "Try a different search term."}
+              ? "Add one with Add Contact, or press Ctrl+K from anywhere."
+              : "Try a different search."}
           </Caption1>
         </div>
       ) : viewMode === "list" ? (
@@ -784,16 +523,20 @@ export const Contacts: React.FC = () => {
           >
             <DataGridHeader>
               <DataGridRow>
-                {({ renderHeaderCell }) => (
-                  <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>
+                {({ renderHeaderCell, columnId }) => (
+                  <DataGridHeaderCell style={columnSizes[columnId as string]}>
+                    {renderHeaderCell()}
+                  </DataGridHeaderCell>
                 )}
               </DataGridRow>
             </DataGridHeader>
             <DataGridBody<Customer>>
               {({ item, rowId }) => (
                 <DataGridRow<Customer> key={rowId}>
-                  {({ renderCell }) => (
-                    <DataGridCell>{renderCell(item)}</DataGridCell>
+                  {({ renderCell, columnId }) => (
+                    <DataGridCell style={columnSizes[columnId as string]}>
+                      {renderCell(item)}
+                    </DataGridCell>
                   )}
                 </DataGridRow>
               )}
@@ -803,13 +546,16 @@ export const Contacts: React.FC = () => {
       ) : (
         <div className={styles.tileGrid}>
           {filteredContacts.map((contact) => (
-            <div key={contact.contactid} className={styles.tile} onClick={() => openView(contact)}>
-              <Text className={styles.tileName}>{contact.firstname} {contact.lastname}</Text>
+            // The whole tile opens the contact for the mouse; the name is the button for the keyboard
+            <div key={contact.contactid} className={styles.tile} onClick={() => openContact(contact)}>
+              <Link as="button" className={styles.tileName} onClick={() => openContact(contact)}>
+                {fullName(contact)}
+              </Link>
               <div className={styles.tileMeta}>
-                {contact.jobtitle && <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>{contact.jobtitle}</Caption1>}
-                {contact.emailaddress1 && <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>{contact.emailaddress1}</Caption1>}
-                {contact.telephone1 && <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>{contact.telephone1}</Caption1>}
-                {contact.parentcustomerid_account?.name && <Caption1 style={{ color: tokens.colorBrandForeground1 }}>{contact.parentcustomerid_account.name}</Caption1>}
+                {contact.jobtitle && <Caption1 className={styles.muted}>{contact.jobtitle}</Caption1>}
+                {contact.emailaddress1 && <Caption1 className={styles.muted}>{contact.emailaddress1}</Caption1>}
+                {contact.telephone1 && <Caption1 className={styles.muted}>{contact.telephone1}</Caption1>}
+                {contact.parentcustomerid_account?.name && <Caption1 className={styles.muted}>{contact.parentcustomerid_account.name}</Caption1>}
               </div>
             </div>
           ))}

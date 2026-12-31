@@ -8,6 +8,7 @@ import {
   Button,
   Input,
   Label,
+  Link,
   Text,
   Subtitle1,
   Caption1,
@@ -21,6 +22,7 @@ import {
   Dropdown,
   Option,
   Textarea,
+  Tooltip,
   DataGrid,
   DataGridHeader,
   DataGridHeaderCell,
@@ -33,10 +35,7 @@ import {
 import {
   Add24Regular,
   Search24Regular,
-  LightbulbFilament24Filled,
-  Edit24Regular,
-  Delete24Regular,
-  Dismiss24Regular,
+  Archive20Regular,
   TextBulletListLtr20Regular,
   Grid20Regular,
 } from "@fluentui/react-icons";
@@ -50,39 +49,11 @@ import {
   getCustomers,
   getProjects,
 } from "../services/dataverseService";
-import { NotesTimeline } from "../components/NotesTimeline";
+import { Pill, PriorityChoice } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { priorityToColor, priorityToBackground, colorToPriority } from "../utils/tileColors";
-import TileColorPicker from "../components/TileColorPicker";
-import { priorityShortLabels, priorityColors } from "../utils/taskMeta";
-
-const categoryColors: Record<number, { bg: string; text: string }> = {
-  468510000: { bg: "rgba(167, 139, 250, 0.15)", text: "#a78bfa" },
-  468510001: { bg: "rgba(61, 214, 140, 0.15)", text: "#3dd68c" },
-  468510002: { bg: "rgba(74, 158, 255, 0.15)", text: "#4a9eff" },
-  468510003: { bg: "rgba(245, 158, 11, 0.15)", text: "#f59e0b" },
-  468510004: { bg: "rgba(34, 211, 238, 0.15)", text: "#22d3ee" },
-  468510005: { bg: "rgba(96, 165, 250, 0.15)", text: "#60a5fa" },
-  468510006: { bg: "rgba(244, 114, 182, 0.15)", text: "#f472b6" },
-  468510007: { bg: "rgba(156, 163, 175, 0.15)", text: "#9ca3af" },
-  468510008: { bg: "rgba(107, 114, 128, 0.15)", text: "#6b7280" },
-};
-
-const renderBadge = (label: string, colors: { bg: string; text: string }) => (
-  <span style={{
-    display: "inline-block",
-    padding: "2px 8px",
-    borderRadius: "4px",
-    fontSize: "12px",
-    fontWeight: 500,
-    backgroundColor: colors.bg,
-    color: colors.text,
-    whiteSpace: "nowrap",
-  }}>
-    {label}
-  </span>
-);
+import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { unparkItem } from "../utils/parkingLot";
 
 const categoryOptions: { value: IdeaCategory; label: string }[] = [
   { value: 468510000, label: "Copilot Studio" },
@@ -98,10 +69,11 @@ const categoryOptions: { value: IdeaCategory; label: string }[] = [
 
 const columnSizes: Record<string, React.CSSProperties> = {
   name: { flex: "3 1 200px", minWidth: 200 },
+  priority: { flex: "0 0 140px", minWidth: 140 },
   category: { flex: "0 0 150px", minWidth: 150 },
   account: { flex: "1.5 1 120px", minWidth: 120 },
   contact: { flex: "1.5 1 120px", minWidth: 120 },
-  actions: { flex: "0 0 72px", minWidth: 72 },
+  actions: { flex: "0 0 48px", minWidth: 48 },
 };
 
 const useStyles = makeStyles({
@@ -125,13 +97,7 @@ const useStyles = makeStyles({
     ...shorthands.borderRadius("8px"),
     overflow: "hidden",
     border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderLeft: "3px solid #a78bfa",
     boxShadow: "none",
-  },
-  pageHeader: {
-    display: "flex",
-    alignItems: "center",
-    ...shorthands.gap("10px"),
   },
   formGrid: {
     display: "grid",
@@ -157,32 +123,22 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
   },
   nameLink: {
-    cursor: "pointer",
-    color: tokens.colorBrandForeground1,
-    ":hover": {
-      textDecoration: "underline",
-    },
+    display: "block",
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontWeight: 600,
+    textAlign: "left",
   },
-  viewField: {
-    marginBottom: "16px",
+  muted: {
+    color: tokens.colorNeutralForeground3,
   },
-  viewGrid: {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    ...shorthands.gap("16px"),
-  },
-  viewLayout: {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    ...shorthands.gap("24px"),
-  },
-  viewDetails: {
+  tilePills: {
     display: "flex",
-    flexDirection: "column",
-  },
-  viewNotes: {
-    display: "flex",
-    flexDirection: "column",
+    flexWrap: "wrap" as const,
+    alignItems: "center",
+    ...shorthands.gap("4px"),
   },
   tileGrid: {
     display: "flex",
@@ -201,17 +157,16 @@ const useStyles = makeStyles({
     ...shorthands.borderRadius("8px"),
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     cursor: "pointer",
-    transition: "background-color 0.15s ease",
     ":hover": {
       backgroundColor: tokens.colorNeutralBackground1Hover,
     },
   },
   tileName: {
     fontWeight: 600,
-    fontSize: "13px",
+    fontSize: "14px",
     lineHeight: "1.3",
+    textAlign: "left",
     wordBreak: "break-word" as const,
-    paddingRight: "4px",
   },
   tileMeta: {
     display: "flex",
@@ -252,6 +207,7 @@ const emptyForm: FormData = {
 export const Ideas: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -260,11 +216,7 @@ export const Ideas: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [viewingIdea, setViewingIdea] = useState<Idea | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
@@ -276,8 +228,9 @@ export const Ideas: React.FC = () => {
     localStorage.setItem("og-ideas-view-mode", mode);
   };
 
-  const loadIdeas = useCallback(async () => {
-    setLoading(true);
+  // quiet = refresh in place, without swapping the list for a spinner
+  const loadIdeas = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const data = await getIdeas();
       setIdeas(data);
@@ -322,28 +275,29 @@ export const Ideas: React.FC = () => {
     loadProjects();
   }, [loadIdeas, loadAccounts, loadContacts, loadProjects]);
 
+  // An idea was changed in the side panel or on another page, or an account or contact it names was
+  useDataChanged(["idea", "account", "contact"], () => loadIdeas(true));
+  useDataChanged(["account"], loadAccounts);
+  useDataChanged(["contact"], loadContacts);
+  useDataChanged(["project"], loadProjects);
+
+  // Auto-open the new dialog if ?new=true, or the idea's panel if ?view=<id>
   useEffect(() => {
     if (searchParams.get("new") === "true") {
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
     const viewId = searchParams.get("view");
-    if (viewId && ideas.length > 0) {
-      const idea = ideas.find((i) => i.tdvsp_ideaid === viewId);
-      if (idea) {
-        setViewingIdea(idea);
-        setViewDialogOpen(true);
-        setSearchParams({}, { replace: true });
-      }
+    if (viewId) {
+      openRecord({ type: "idea", id: viewId });
+      setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams, ideas]);
+  }, [searchParams, setSearchParams, openRecord]);
 
-  const openNew = () => { setEditingId(null); setFormData(emptyForm); setDialogOpen(true); };
-  const openView = (idea: Idea) => { setIsEditing(false); setEditingId(null); setViewingIdea(idea); setViewDialogOpen(true); };
-  const openEdit = (idea: Idea) => {
-    setViewingIdea(idea); setViewDialogOpen(true); setEditingId(idea.tdvsp_ideaid ?? null);
-    setFormData({ tdvsp_name: idea.tdvsp_name, tdvsp_description: idea.tdvsp_description ?? "", tdvsp_category: idea.tdvsp_category ?? "", tdvsp_priority: idea.tdvsp_priority ?? "", accountId: idea.tdvsp_Account?.accountid ?? "", contactId: idea.tdvsp_Contact?.contactid ?? "", projectId: idea._tdvsp_project_value ?? "" });
-    setIsEditing(true);
+  const openNew = () => { setFormData(emptyForm); setDialogOpen(true); };
+
+  const openIdea = (idea: Idea) => {
+    if (idea.tdvsp_ideaid) openRecord({ type: "idea", id: idea.tdvsp_ideaid });
   };
 
   const buildIdeaPayload = () => {
@@ -355,28 +309,35 @@ export const Ideas: React.FC = () => {
     };
     if (formData.accountId) payload["tdvsp_Account@odata.bind"] = `/accounts(${formData.accountId})`;
     if (formData.contactId) payload["tdvsp_Contact@odata.bind"] = `/contacts(${formData.contactId})`;
-    if (formData.projectId) payload["tdvsp_Project@odata.bind"] = `/tdvsp_Projects(${formData.projectId})`;
+    if (formData.projectId) payload["tdvsp_Project@odata.bind"] = `/tdvsp_projects(${formData.projectId})`;
     return payload;
   };
 
   const handleSaveNew = async () => {
     setSaving(true);
-    try { await createIdea(buildIdeaPayload()); setDialogOpen(false); setFormData(emptyForm); loadIdeas(); notify("Idea created"); }
+    try { await createIdea(buildIdeaPayload()); setDialogOpen(false); setFormData(emptyForm); loadIdeas(); notifyDataChanged("idea"); notify("Idea created"); }
     catch (err) { console.error("Failed to save idea:", err); notify("Failed to save idea", undefined, "error"); }
     finally { setSaving(false); }
   };
 
-  const handleSaveEdit = async () => {
-    if (!editingId) return;
-    setSaving(true);
-    try { await updateIdea(editingId, buildIdeaPayload()); setIsEditing(false); setEditingId(null); const updatedIdeas = await getIdeas(); setIdeas(updatedIdeas); const updated = updatedIdeas.find((i) => i.tdvsp_ideaid === viewingIdea?.tdvsp_ideaid); if (updated) setViewingIdea(updated); notify("Idea updated"); }
-    catch (err) { console.error("Failed to save idea:", err); notify("Failed to save idea", undefined, "error"); }
-    finally { setSaving(false); }
+  // Change priority straight from the list: show it at once, put it back if the save fails
+  const changeField = async (idea: Idea, changes: { tdvsp_priority?: TaskPriority }) => {
+    const id = idea.tdvsp_ideaid;
+    if (!id) return;
+    setIdeas((current) => current.map((i) => (i.tdvsp_ideaid === id ? { ...i, ...changes } : i)));
+    try {
+      await updateIdea(id, changes);
+      notifyDataChanged("idea");
+    } catch (err) {
+      console.error("Failed to update idea:", err);
+      setIdeas((current) => current.map((i) => (i.tdvsp_ideaid === id ? idea : i)));
+      notify("Couldn't update the idea", "The change was undone. Try again.", "error");
+    }
   };
 
   const handleDeactivate = async (id: string) => {
     setSaving(true);
-    try { await deactivateIdea(id); loadIdeas(); notify("Idea deactivated"); }
+    try { await deactivateIdea(id); unparkItem(id); notifyDataChanged("parking"); loadIdeas(true); notifyDataChanged("idea"); notify("Idea deactivated"); }
     catch (err) { console.error("Failed to deactivate idea:", err); notify("Failed to deactivate idea", undefined, "error"); }
     finally { setSaving(false); setDeactivateTarget(null); }
   };
@@ -387,19 +348,76 @@ export const Ideas: React.FC = () => {
   });
 
   const gridColumns: TableColumnDefinition<Idea>[] = [
-    createTableColumn({ columnId: "name", compare: (a, b) => (a.tdvsp_name ?? "").localeCompare(b.tdvsp_name ?? ""), renderHeaderCell: () => "Name", renderCell: (item) => (<Text weight="semibold" className={styles.nameLink} onClick={() => openView(item)} style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={item.tdvsp_name}>{item.tdvsp_name}</Text>) }),
-    createTableColumn({ columnId: "category", compare: (a, b) => (a.tdvsp_category ?? 0) - (b.tdvsp_category ?? 0), renderHeaderCell: () => "Category", renderCell: (item) => { if (item.tdvsp_category == null) return <Text>--</Text>; const label = ideaCategoryLabels[item.tdvsp_category] ?? "--"; const colors = categoryColors[item.tdvsp_category]; return colors ? renderBadge(label, colors) : <Text>{label}</Text>; } }),
-    createTableColumn({ columnId: "account", compare: (a, b) => (a.tdvsp_Account?.name ?? "").localeCompare(b.tdvsp_Account?.name ?? ""), renderHeaderCell: () => "Account", renderCell: (item) => (<Text style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={item.tdvsp_Account?.name ?? ""}>{item.tdvsp_Account?.name ?? "--"}</Text>) }),
-    createTableColumn({ columnId: "contact", compare: (a, b) => ((a.tdvsp_Contact?.lastname ?? "") + (a.tdvsp_Contact?.firstname ?? "")).localeCompare((b.tdvsp_Contact?.lastname ?? "") + (b.tdvsp_Contact?.firstname ?? "")), renderHeaderCell: () => "Contact", renderCell: (item) => (<Text style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.tdvsp_Contact ? `${item.tdvsp_Contact.firstname} ${item.tdvsp_Contact.lastname}` : "--"}</Text>) }),
-    createTableColumn({ columnId: "actions", renderHeaderCell: () => "", renderCell: (item) => (<div style={{ display: "flex", gap: 4 }}><Button appearance="subtle" icon={<Edit24Regular />} size="small" title="Edit" onClick={() => openEdit(item)} /><Button appearance="subtle" icon={<Delete24Regular />} size="small" title="Deactivate" disabled={saving} onClick={() => item.tdvsp_ideaid && setDeactivateTarget({ id: item.tdvsp_ideaid, name: item.tdvsp_name })} /></div>) }),
+    createTableColumn({
+      columnId: "name",
+      compare: (a, b) => (a.tdvsp_name ?? "").localeCompare(b.tdvsp_name ?? ""),
+      renderHeaderCell: () => "Name",
+      renderCell: (item) => (
+        <Link as="button" className={styles.nameLink} onClick={() => openIdea(item)} title={item.tdvsp_name}>
+          {item.tdvsp_name}
+        </Link>
+      ),
+    }),
+    createTableColumn({
+      columnId: "priority",
+      compare: (a, b) => (a.tdvsp_priority ?? 0) - (b.tdvsp_priority ?? 0),
+      renderHeaderCell: () => "Priority",
+      renderCell: (item) => (
+        <PriorityChoice value={item.tdvsp_priority} onChange={(v) => changeField(item, { tdvsp_priority: v as TaskPriority })} />
+      ),
+    }),
+    createTableColumn({
+      columnId: "category",
+      compare: (a, b) => (a.tdvsp_category ?? 0) - (b.tdvsp_category ?? 0),
+      renderHeaderCell: () => "Category",
+      renderCell: (item) =>
+        item.tdvsp_category == null ? <Text>--</Text> : <Pill label={ideaCategoryLabels[item.tdvsp_category] ?? "--"} />,
+    }),
+    createTableColumn({
+      columnId: "account",
+      compare: (a, b) => (a.tdvsp_Account?.name ?? "").localeCompare(b.tdvsp_Account?.name ?? ""),
+      renderHeaderCell: () => "Account",
+      renderCell: (item) => (
+        <Text
+          style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+          title={item.tdvsp_Account?.name ?? ""}
+        >
+          {item.tdvsp_Account?.name ?? "--"}
+        </Text>
+      ),
+    }),
+    createTableColumn({
+      columnId: "contact",
+      compare: (a, b) =>
+        ((a.tdvsp_Contact?.lastname ?? "") + (a.tdvsp_Contact?.firstname ?? "")).localeCompare(
+          (b.tdvsp_Contact?.lastname ?? "") + (b.tdvsp_Contact?.firstname ?? "")
+        ),
+      renderHeaderCell: () => "Contact",
+      renderCell: (item) => (
+        <Text style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {item.tdvsp_Contact ? `${item.tdvsp_Contact.firstname} ${item.tdvsp_Contact.lastname}` : "--"}
+        </Text>
+      ),
+    }),
+    createTableColumn({
+      columnId: "actions",
+      renderHeaderCell: () => "",
+      renderCell: (item) => (
+        <Tooltip content="Deactivate" relationship="label">
+          <Button
+            appearance="subtle"
+            icon={<Archive20Regular />}
+            size="small"
+            disabled={saving}
+            onClick={() => item.tdvsp_ideaid && setDeactivateTarget({ id: item.tdvsp_ideaid, name: item.tdvsp_name })}
+          />
+        </Tooltip>
+      ),
+    }),
   ];
 
   return (
     <div className={styles.container}>
-      <div className={styles.pageHeader}>
-        <LightbulbFilament24Filled style={{ color: "#a78bfa", fontSize: 28 }} />
-        <Subtitle1 style={{ fontFamily: "Inter, monospace", letterSpacing: "0.05em", textTransform: "lowercase" }}>ideas</Subtitle1>
-      </div>
       <div className={styles.toolbar}>
         <Input className={styles.searchBox} contentBefore={<Search24Regular />} placeholder="Search ideas..." value={searchQuery} onChange={(_, d) => setSearchQuery(d.value)} />
         <div className={styles.viewToggle}>
@@ -435,9 +453,10 @@ export const Ideas: React.FC = () => {
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}><Spinner label="Loading ideas..." /></div>
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
-          <LightbulbFilament24Filled style={{ fontSize: 48, color: "#a78bfa", marginBottom: 16 }} />
-          <Subtitle1>No ideas found</Subtitle1>
-          <Caption1 style={{ marginTop: 8 }}>Create your first idea to start tracking.</Caption1>
+          <Subtitle1>{ideas.length === 0 ? "No ideas yet" : "No ideas match"}</Subtitle1>
+          <Caption1 style={{ marginTop: 8 }}>
+            {ideas.length === 0 ? "Add one with New Idea, or press Ctrl+K from anywhere." : "Try a different search."}
+          </Caption1>
         </div>
       ) : viewMode === "list" ? (
         <Card className={styles.card}>
@@ -449,48 +468,23 @@ export const Ideas: React.FC = () => {
       ) : (
         <div className={styles.tileGrid}>
           {filtered.map((idea) => (
-            <div key={idea.tdvsp_ideaid} className={`${styles.tile} tile-color-host`} onClick={() => openView(idea)} style={{ position: "relative", backgroundColor: priorityToBackground(idea.tdvsp_priority) }}>
-              <TileColorPicker currentColor={priorityToColor(idea.tdvsp_priority)} onColorChange={async (color) => { try { await updateIdea(idea.tdvsp_ideaid!, { tdvsp_priority: colorToPriority(color) ?? undefined }); loadIdeas(); } catch (err) { console.error(err); } }} />
-              <Text className={styles.tileName}>{idea.tdvsp_name}</Text>
+            // The whole tile opens the idea for the mouse; the name is the button for the keyboard
+            <div key={idea.tdvsp_ideaid} className={styles.tile} onClick={() => openIdea(idea)}>
+              <Link as="button" className={styles.tileName} onClick={() => openIdea(idea)}>
+                {idea.tdvsp_name}
+              </Link>
               <div className={styles.tileMeta}>
-                {idea.tdvsp_category != null && categoryColors[idea.tdvsp_category] && renderBadge(ideaCategoryLabels[idea.tdvsp_category as IdeaCategory] ?? "", categoryColors[idea.tdvsp_category])}
-                {idea.tdvsp_Account?.name && <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>{idea.tdvsp_Account.name}</Caption1>}
-                {idea.tdvsp_Contact && <Caption1 style={{ color: tokens.colorNeutralForeground3 }}>{idea.tdvsp_Contact.firstname} {idea.tdvsp_Contact.lastname}</Caption1>}
+                {idea.tdvsp_Account?.name && <Caption1 className={styles.muted}>{idea.tdvsp_Account.name}</Caption1>}
+                {idea.tdvsp_Contact && <Caption1 className={styles.muted}>{idea.tdvsp_Contact.firstname} {idea.tdvsp_Contact.lastname}</Caption1>}
+                <div className={styles.tilePills}>
+                  <PriorityChoice value={idea.tdvsp_priority} onChange={(v) => changeField(idea, { tdvsp_priority: v as TaskPriority })} />
+                  {idea.tdvsp_category != null && <Pill label={ideaCategoryLabels[idea.tdvsp_category] ?? "--"} />}
+                </div>
               </div>
             </div>
           ))}
         </div>
       )}
-
-      {/* View Dialog */}
-      <Dialog open={viewDialogOpen} onOpenChange={(_, d) => { setViewDialogOpen(d.open); if (!d.open) { setIsEditing(false); setEditingId(null); } }}>
-        <DialogSurface style={{ maxWidth: "70vw", width: "70vw" }}>
-          <DialogBody>
-            <DialogTitle action={<Button appearance="subtle" icon={<Dismiss24Regular />} onClick={() => setViewDialogOpen(false)} />}>Idea Details</DialogTitle>
-            <DialogContent>
-              {viewingIdea && (
-                <div className={styles.viewLayout}>
-                  <div className={styles.viewDetails}>
-                    <div className={styles.viewField}><Label>Name</Label>{isEditing ? (<Input value={formData.tdvsp_name} onChange={(_, d) => setFormData({ ...formData, tdvsp_name: d.value })} />) : (<Text block size={400} weight="semibold">{viewingIdea.tdvsp_name}</Text>)}</div>
-                    <div className={styles.viewField}><Label>Description</Label>{isEditing ? (<Textarea value={formData.tdvsp_description} onChange={(_, d) => setFormData({ ...formData, tdvsp_description: d.value })} rows={4} />) : (<Text block size={400} style={{ whiteSpace: "pre-wrap" }}>{viewingIdea.tdvsp_description || "--"}</Text>)}</div>
-                    <div className={styles.viewGrid}>
-                      <div className={styles.viewField}><Label>Category</Label>{isEditing ? (<Dropdown placeholder="Select category" value={formData.tdvsp_category ? ideaCategoryLabels[formData.tdvsp_category] : ""} onOptionSelect={(_, d) => setFormData({ ...formData, tdvsp_category: d.optionValue ? (Number(d.optionValue) as IdeaCategory) : "" })}>{categoryOptions.map((cat) => (<Option key={cat.value} value={String(cat.value)}>{cat.label}</Option>))}</Dropdown>) : (viewingIdea.tdvsp_category != null && categoryColors[viewingIdea.tdvsp_category] ? renderBadge(ideaCategoryLabels[viewingIdea.tdvsp_category] ?? "--", categoryColors[viewingIdea.tdvsp_category]) : <Text block size={400}>--</Text>)}</div>
-                      <div className={styles.viewField}><Label>Priority</Label>{isEditing ? (<Dropdown placeholder="Select priority" value={formData.tdvsp_priority ? taskPriorityLabels[formData.tdvsp_priority] : ""} onOptionSelect={(_, d) => setFormData({ ...formData, tdvsp_priority: d.optionValue ? (Number(d.optionValue) as TaskPriority) : "" })}><Option value="" text="(None)">(None)</Option>{taskPriorityOrder.map((p) => (<Option key={p} value={String(p)}>{taskPriorityLabels[p]}</Option>))}</Dropdown>) : (viewingIdea.tdvsp_priority != null && priorityColors[viewingIdea.tdvsp_priority] ? renderBadge(priorityShortLabels[viewingIdea.tdvsp_priority] ?? "--", priorityColors[viewingIdea.tdvsp_priority]) : <Text block size={400}>--</Text>)}</div>
-                      <div className={styles.viewField}><Label>Account</Label>{isEditing ? (<Dropdown placeholder="Select account" value={accounts.find((a) => a.accountid === formData.accountId)?.name ?? ""} onOptionSelect={(_, d) => setFormData({ ...formData, accountId: d.optionValue ?? "" })}><Option value="" text="(None)">(None)</Option>{accounts.map((a) => (<Option key={a.accountid} value={a.accountid!}>{a.name}</Option>))}</Dropdown>) : (<Text block size={400}>{viewingIdea.tdvsp_Account?.name || "--"}</Text>)}</div>
-                      <div className={styles.viewField}><Label>Project</Label>{isEditing ? (<Dropdown placeholder="Select project" value={projects.find((p) => p.tdvsp_projectid === formData.projectId)?.tdvsp_name ?? ""} onOptionSelect={(_, d) => setFormData({ ...formData, projectId: d.optionValue ?? "" })}><Option value="" text="(None)">(None)</Option>{projects.map((p) => (<Option key={p.tdvsp_projectid} value={p.tdvsp_projectid!}>{p.tdvsp_name}</Option>))}</Dropdown>) : (<Text block size={400}>{projects.find((p) => p.tdvsp_projectid === viewingIdea._tdvsp_project_value)?.tdvsp_name || "--"}</Text>)}</div>
-                      <div className={styles.viewField}><Label>Contact</Label>{isEditing ? (<Dropdown placeholder="Select contact" value={contacts.find((c) => c.contactid === formData.contactId) ? `${contacts.find((c) => c.contactid === formData.contactId)!.firstname} ${contacts.find((c) => c.contactid === formData.contactId)!.lastname}` : ""} onOptionSelect={(_, d) => setFormData({ ...formData, contactId: d.optionValue ?? "" })}><Option value="" text="(None)">(None)</Option>{contacts.map((c) => (<Option key={c.contactid} value={c.contactid!} text={`${c.firstname} ${c.lastname}`}>{c.firstname} {c.lastname}</Option>))}</Dropdown>) : (<Text block size={400}>{viewingIdea.tdvsp_Contact ? `${viewingIdea.tdvsp_Contact.firstname} ${viewingIdea.tdvsp_Contact.lastname}` : "--"}</Text>)}</div>
-                    </div>
-                  </div>
-                  <div className={styles.viewNotes}><NotesTimeline entityId={viewingIdea.tdvsp_ideaid!} odataBindKey="objectid_tdvsp_idea@odata.bind" entitySetPath="/tdvsp_ideas" /></div>
-                </div>
-              )}
-            </DialogContent>
-            <DialogActions>
-              {isEditing ? (<><Button appearance="secondary" disabled={saving} onClick={() => setIsEditing(false)}>Cancel</Button><Button appearance="primary" onClick={handleSaveEdit} disabled={saving || !formData.tdvsp_name.trim()}>{saving ? <><Spinner size="tiny" /> Saving...</> : "Save"}</Button></>) : (<Button appearance="primary" icon={<Edit24Regular />} onClick={() => viewingIdea && openEdit(viewingIdea)}>Edit</Button>)}
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
 
       <ConfirmDeactivateDialog
         target={deactivateTarget}

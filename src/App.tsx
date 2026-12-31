@@ -73,11 +73,12 @@ const ogDarkTheme = {
   colorSubtleBackgroundHover: "#1a1e28",
   colorSubtleBackgroundPressed: "#1f2330",
   colorSubtleBackgroundSelected: "#1a1e28",
-  // Text
+  // Text. Secondary and muted text keep at least 4.5:1 contrast on the page, card and
+  // column backgrounds (the earlier #4a5168 for muted text was about 2.3:1).
   colorNeutralForeground1: "#e2e4e9",
-  colorNeutralForeground2: "#7a8192",
-  colorNeutralForeground3: "#4a5168",
-  colorNeutralForeground4: "#4a5168",
+  colorNeutralForeground2: "#a3a9b8",
+  colorNeutralForeground3: "#8b92a5",
+  colorNeutralForeground4: "#7f8698",
   colorNeutralForegroundDisabled: "#4a5168",
   // Brand / accent
   colorBrandForeground1: "#4a9eff",
@@ -124,7 +125,8 @@ const ogLightTheme = {
   colorNeutralBackground4: "#e2e4e8",
   colorNeutralForeground1: "#1a1e28",
   colorNeutralForeground2: "#4a5168",
-  colorNeutralForeground3: "#7a8192",
+  // Muted text: at least 4.5:1 on white, the page and the board columns (#7a8192 was 3.9:1)
+  colorNeutralForeground3: "#5c6377",
   colorBrandForeground1: "#1565c0",
   colorBrandForeground2: "#1565c0",
   colorBrandForegroundLink: "#1565c0",

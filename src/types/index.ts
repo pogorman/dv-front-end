@@ -1,6 +1,8 @@
 // Account entity
 export interface Account {
   accountid?: string;
+  // 0 = active, 1 = deactivated. Only loaded when a single record is opened.
+  statecode?: number;
   name: string;
   // Parent account lookup
   _parentaccountid_value?: string;
@@ -10,6 +12,8 @@ export interface Account {
 // Contact / Customer entity
 export interface Customer {
   contactid?: string;
+  // 0 = active, 1 = deactivated. Only loaded when a single record is opened.
+  statecode?: number;
   firstname: string;
   lastname: string;
   emailaddress1: string;
@@ -86,6 +90,8 @@ export const taskTypeLabels: Record<TaskType, string> = {
 // Action Item entity (tdvsp_actionitem table)
 export interface ActionItem {
   tdvsp_actionitemid?: string;
+  // 0 = active, 1 = deactivated. Only loaded when a single record is opened.
+  statecode?: number;
   tdvsp_name: string;
   tdvsp_date: string;
   tdvsp_description?: string;
@@ -100,6 +106,8 @@ export interface ActionItem {
 // Impact entity (tdvsp_impact table)
 export interface Impact {
   tdvsp_impactid?: string;
+  // 0 = active, 1 = deactivated. Only loaded when a single record is opened.
+  statecode?: number;
   tdvsp_name: string;
   tdvsp_date: string;
   tdvsp_description: string;
@@ -148,6 +156,8 @@ export const ideaCategoryLabels: Record<IdeaCategory, string> = {
 
 export interface Idea {
   tdvsp_ideaid?: string;
+  // 0 = active, 1 = deactivated. Only loaded when a single record is opened.
+  statecode?: number;
   tdvsp_name: string;
   tdvsp_description?: string;
   tdvsp_category?: IdeaCategory;
@@ -167,6 +177,8 @@ export interface Idea {
 // Meeting Summary entity (tdvsp_meetingsummary table)
 export interface MeetingSummary {
   tdvsp_meetingsummaryid?: string;
+  // 0 = active, 1 = deactivated. Only loaded when a single record is opened.
+  statecode?: number;
   tdvsp_name: string;
   tdvsp_date?: string;
   tdvsp_summary?: string;
@@ -181,6 +193,8 @@ export interface MeetingSummary {
 // Project entity (tdvsp_project table)
 export interface Project {
   tdvsp_projectid?: string;
+  // 0 = active, 1 = deactivated. Only loaded when a single record is opened.
+  statecode?: number;
   tdvsp_name: string;
   tdvsp_description?: string;
   // Lookup to account table

@@ -8,6 +8,7 @@ import {
   Button,
   Input,
   Label,
+  Link,
   Text,
   Subtitle1,
   Caption1,
@@ -21,6 +22,7 @@ import {
   Textarea,
   Dropdown,
   Option,
+  Tooltip,
   DataGrid,
   DataGridHeader,
   DataGridHeaderCell,
@@ -33,10 +35,7 @@ import {
 import {
   Add24Regular,
   Search24Regular,
-  Edit24Regular,
-  Delete24Regular,
-  Dismiss24Regular,
-  PeopleTeam24Filled,
+  Archive20Regular,
   TextBulletListLtr20Regular,
   Grid20Regular,
 } from "@fluentui/react-icons";
@@ -45,38 +44,30 @@ import { formatDate } from "../utils/formatDate";
 import {
   getMeetingSummaries,
   createMeetingSummary,
-  updateMeetingSummary,
   deactivateMeetingSummary,
   getAccounts,
   getProjects,
 } from "../services/dataverseService";
+import { Pill } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-
-const renderBadge = (label: string, colors: { bg: string; text: string }) => (
-  <span style={{
-    display: "inline-block",
-    padding: "2px 8px",
-    borderRadius: "4px",
-    fontSize: "12px",
-    fontWeight: 500,
-    backgroundColor: colors.bg,
-    color: colors.text,
-    whiteSpace: "nowrap",
-  }}>
-    {label}
-  </span>
-);
-
-const dateBadgeColors = { bg: "rgba(61, 214, 140, 0.15)", text: "#3dd68c" };
-const accountBadgeColors = { bg: "rgba(74, 158, 255, 0.15)", text: "#4a9eff" };
+import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { unparkItem } from "../utils/parkingLot";
 
 const columnSizes: Record<string, React.CSSProperties> = {
   date: { flex: "0 0 95px", minWidth: 95 },
   name: { flex: "2 1 200px", minWidth: 200 },
   account: { flex: "1.5 1 140px", minWidth: 140 },
   summary: { flex: "3 1 250px", minWidth: 250 },
-  actions: { flex: "0 0 72px", minWidth: 72 },
+  actions: { flex: "0 0 48px", minWidth: 48 },
+};
+
+// Two lines of text at most, then an ellipsis
+const twoLines: React.CSSProperties = {
+  display: "-webkit-box",
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: "vertical",
+  overflow: "hidden",
 };
 
 const useStyles = makeStyles({
@@ -100,13 +91,7 @@ const useStyles = makeStyles({
     ...shorthands.borderRadius("8px"),
     overflow: "hidden",
     border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderLeft: "3px solid #3dd68c",
     boxShadow: "none",
-  },
-  pageHeader: {
-    display: "flex",
-    alignItems: "center",
-    ...shorthands.gap("10px"),
   },
   formGrid: {
     display: "grid",
@@ -132,27 +117,36 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
   },
   nameLink: {
-    cursor: "pointer",
-    color: tokens.colorBrandForeground1,
-    ":hover": {
-      textDecoration: "underline",
-    },
+    display: "block",
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontWeight: 600,
+    textAlign: "left",
   },
-  viewField: {
-    marginBottom: "16px",
+  // One line of text, cut short with an ellipsis
+  oneLine: {
+    display: "block",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
-  viewGrid: {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    ...shorthands.gap("16px"),
+  muted: {
+    color: tokens.colorNeutralForeground3,
   },
-  summaryText: {
-    whiteSpace: "pre-wrap",
-    maxHeight: "300px",
-    overflowY: "auto",
-    ...shorthands.padding("12px"),
-    backgroundColor: tokens.colorNeutralBackground2,
-    ...shorthands.borderRadius("8px"),
+  tilePills: {
+    display: "flex",
+    flexWrap: "wrap" as const,
+    ...shorthands.gap("4px"),
+  },
+  // Keeps a long account name inside the tile
+  pillClip: {
+    display: "inline-block",
+    maxWidth: "100%",
+    lineHeight: "22px",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
   },
   tileGrid: {
     display: "flex",
@@ -171,17 +165,16 @@ const useStyles = makeStyles({
     ...shorthands.borderRadius("8px"),
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     cursor: "pointer",
-    transition: "background-color 0.15s ease",
     ":hover": {
       backgroundColor: tokens.colorNeutralBackground1Hover,
     },
   },
   tileName: {
     fontWeight: 600,
-    fontSize: "13px",
+    fontSize: "14px",
     lineHeight: "1.3",
+    textAlign: "left",
     wordBreak: "break-word" as const,
-    paddingRight: "4px",
   },
   tileMeta: {
     display: "flex",
@@ -218,6 +211,7 @@ const emptyForm: FormData = {
 export const MeetingSummaries: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
   const [summaries, setSummaries] = useState<MeetingSummary[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -225,11 +219,7 @@ export const MeetingSummaries: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [viewingSummary, setViewingSummary] = useState<MeetingSummary | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
@@ -241,8 +231,9 @@ export const MeetingSummaries: React.FC = () => {
     localStorage.setItem("og-summaries-view-mode", mode);
   };
 
-  const loadSummaries = useCallback(async () => {
-    setLoading(true);
+  // quiet = refresh in place, without swapping the list for a spinner
+  const loadSummaries = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const data = await getMeetingSummaries();
       setSummaries(data);
@@ -277,39 +268,31 @@ export const MeetingSummaries: React.FC = () => {
     loadProjects();
   }, [loadSummaries, loadAccounts, loadProjects]);
 
-  // Auto-open new dialog if ?new=true
+  // A meeting was changed in the side panel or on another page
+  useDataChanged(["meeting"], () => loadSummaries(true));
+  useDataChanged(["account"], loadAccounts);
+  useDataChanged(["project"], loadProjects);
+
+  // Auto-open the new dialog if ?new=true, or the meeting's panel if ?view=<id>
   useEffect(() => {
     if (searchParams.get("new") === "true") {
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+    const viewId = searchParams.get("view");
+    if (viewId) {
+      openRecord({ type: "meeting", id: viewId });
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, openRecord]);
 
   const openNew = () => {
-    setEditingId(null);
     setFormData(emptyForm);
     setDialogOpen(true);
   };
 
-  const openView = (summary: MeetingSummary) => {
-    setIsEditing(false);
-    setEditingId(null);
-    setViewingSummary(summary);
-    setViewDialogOpen(true);
-  };
-
-  const openEdit = (summary: MeetingSummary) => {
-    setViewingSummary(summary);
-    setViewDialogOpen(true);
-    setEditingId(summary.tdvsp_meetingsummaryid ?? null);
-    setFormData({
-      tdvsp_name: summary.tdvsp_name,
-      tdvsp_date: summary.tdvsp_date ? summary.tdvsp_date.split("T")[0] : "",
-      tdvsp_summary: summary.tdvsp_summary ?? "",
-      accountId: summary.tdvsp_Account?.accountid ?? "",
-      projectId: summary._tdvsp_project_value ?? "",
-    });
-    setIsEditing(true);
+  const openMeeting = (summary: MeetingSummary) => {
+    if (summary.tdvsp_meetingsummaryid) openRecord({ type: "meeting", id: summary.tdvsp_meetingsummaryid });
   };
 
   const buildSummaryPayload = () => {
@@ -329,7 +312,7 @@ export const MeetingSummaries: React.FC = () => {
       payload["tdvsp_Account@odata.bind"] = `/accounts(${formData.accountId})`;
     }
     if (formData.projectId) {
-      payload["tdvsp_Project@odata.bind"] = `/tdvsp_Projects(${formData.projectId})`;
+      payload["tdvsp_Project@odata.bind"] = `/tdvsp_projects(${formData.projectId})`;
     }
     return payload;
   };
@@ -341,27 +324,8 @@ export const MeetingSummaries: React.FC = () => {
       setDialogOpen(false);
       setFormData(emptyForm);
       loadSummaries();
+      notifyDataChanged("meeting");
       notify("Meeting summary created");
-    } catch (err) {
-      console.error("Failed to save meeting summary:", err);
-      notify("Failed to save meeting summary", undefined, "error");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveEdit = async () => {
-    if (!editingId) return;
-    setSaving(true);
-    try {
-      await updateMeetingSummary(editingId, buildSummaryPayload());
-      setIsEditing(false);
-      setEditingId(null);
-      const updatedSummaries = await getMeetingSummaries();
-      setSummaries(updatedSummaries);
-      const updated = updatedSummaries.find((s) => s.tdvsp_meetingsummaryid === viewingSummary?.tdvsp_meetingsummaryid);
-      if (updated) setViewingSummary(updated);
-      notify("Meeting summary updated");
     } catch (err) {
       console.error("Failed to save meeting summary:", err);
       notify("Failed to save meeting summary", undefined, "error");
@@ -374,7 +338,11 @@ export const MeetingSummaries: React.FC = () => {
     setSaving(true);
     try {
       await deactivateMeetingSummary(id);
-      loadSummaries();
+      // A deactivated record leaves the parking lot too
+      unparkItem(id);
+      notifyDataChanged("parking");
+      loadSummaries(true);
+      notifyDataChanged("meeting");
       notify("Meeting summary deactivated");
     } catch (err) {
       console.error("Failed to deactivate meeting summary:", err);
@@ -399,25 +367,16 @@ export const MeetingSummaries: React.FC = () => {
       columnId: "date",
       compare: (a, b) => (a.tdvsp_date ?? "").localeCompare(b.tdvsp_date ?? ""),
       renderHeaderCell: () => "Date",
-      renderCell: (item) =>
-        item.tdvsp_date
-          ? renderBadge(formatDate(item.tdvsp_date), dateBadgeColors)
-          : <Text>--</Text>,
+      renderCell: (item) => <Text>{item.tdvsp_date ? formatDate(item.tdvsp_date) : "--"}</Text>,
     }),
     createTableColumn({
       columnId: "name",
       compare: (a, b) => (a.tdvsp_name ?? "").localeCompare(b.tdvsp_name ?? ""),
       renderHeaderCell: () => "Name",
       renderCell: (item) => (
-        <Text
-          weight="semibold"
-          className={styles.nameLink}
-          onClick={() => openView(item)}
-          style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-          title={item.tdvsp_name}
-        >
+        <Link as="button" className={styles.nameLink} onClick={() => openMeeting(item)} title={item.tdvsp_name}>
           {item.tdvsp_name}
-        </Text>
+        </Link>
       ),
     }),
     createTableColumn({
@@ -425,20 +384,18 @@ export const MeetingSummaries: React.FC = () => {
       compare: (a, b) =>
         (a.tdvsp_Account?.name ?? "").localeCompare(b.tdvsp_Account?.name ?? ""),
       renderHeaderCell: () => "Account",
-      renderCell: (item) =>
-        item.tdvsp_Account?.name
-          ? renderBadge(item.tdvsp_Account.name, accountBadgeColors)
-          : <Text>--</Text>,
+      renderCell: (item) => (
+        <Text className={styles.oneLine} title={item.tdvsp_Account?.name ?? ""}>
+          {item.tdvsp_Account?.name ?? "--"}
+        </Text>
+      ),
     }),
     createTableColumn({
       columnId: "summary",
       compare: (a, b) => (a.tdvsp_summary ?? "").localeCompare(b.tdvsp_summary ?? ""),
       renderHeaderCell: () => "Summary",
       renderCell: (item) => (
-        <Text
-          style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-          title={item.tdvsp_summary ?? ""}
-        >
+        <Text className={styles.oneLine} title={item.tdvsp_summary ?? ""}>
           {item.tdvsp_summary || "--"}
         </Text>
       ),
@@ -447,35 +404,23 @@ export const MeetingSummaries: React.FC = () => {
       columnId: "actions",
       renderHeaderCell: () => "",
       renderCell: (item) => (
-        <div style={{ display: "flex", gap: 4 }}>
+        <Tooltip content="Deactivate" relationship="label">
           <Button
             appearance="subtle"
-            icon={<Edit24Regular />}
+            icon={<Archive20Regular />}
             size="small"
-            title="Edit"
-            onClick={() => openEdit(item)}
-          />
-          <Button
-            appearance="subtle"
-            icon={<Delete24Regular />}
-            size="small"
-            title="Deactivate"
             disabled={saving}
             onClick={() =>
               item.tdvsp_meetingsummaryid && setDeactivateTarget({ id: item.tdvsp_meetingsummaryid, name: item.tdvsp_name })
             }
           />
-        </div>
+        </Tooltip>
       ),
     }),
   ];
 
   return (
     <div className={styles.container}>
-      <div className={styles.pageHeader}>
-        <PeopleTeam24Filled style={{ color: "#3dd68c", fontSize: 28 }} />
-        <Subtitle1 style={{ fontFamily: "Inter, monospace", letterSpacing: "0.05em", textTransform: "lowercase" }}>meetings</Subtitle1>
-      </div>
       <div className={styles.toolbar}>
         <Input
           className={styles.searchBox}
@@ -588,10 +533,9 @@ export const MeetingSummaries: React.FC = () => {
         </div>
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
-          <PeopleTeam24Filled style={{ fontSize: 48, color: "#3dd68c", marginBottom: 16 }} />
-          <Subtitle1>No meetings found</Subtitle1>
+          <Subtitle1>{summaries.length === 0 ? "No meetings yet" : "No meetings match"}</Subtitle1>
           <Caption1 style={{ marginTop: 8 }}>
-            Create your first summary to start tracking.
+            {summaries.length === 0 ? "Add one with New Meeting." : "Try a different search."}
           </Caption1>
         </div>
       ) : viewMode === "list" ? (
@@ -627,148 +571,28 @@ export const MeetingSummaries: React.FC = () => {
       ) : (
         <div className={styles.tileGrid}>
           {filtered.map((summary) => (
-            <div key={summary.tdvsp_meetingsummaryid} className={styles.tile} onClick={() => openView(summary)}>
-              <Text className={styles.tileName}>{summary.tdvsp_name}</Text>
+            // The whole tile opens the meeting for the mouse; the name is the button for the keyboard
+            <div key={summary.tdvsp_meetingsummaryid} className={styles.tile} onClick={() => openMeeting(summary)}>
+              <Link as="button" className={styles.tileName} onClick={() => openMeeting(summary)}>
+                {summary.tdvsp_name}
+              </Link>
               <div className={styles.tileMeta}>
-                {summary.tdvsp_date && renderBadge(formatDate(summary.tdvsp_date), dateBadgeColors)}
-                {summary.tdvsp_Account?.name && renderBadge(summary.tdvsp_Account.name, accountBadgeColors)}
-                {summary.tdvsp_summary && <Caption1 style={{ color: tokens.colorNeutralForeground3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }}>{summary.tdvsp_summary}</Caption1>}
+                {(summary.tdvsp_date || summary.tdvsp_Account?.name) && (
+                  <div className={styles.tilePills}>
+                    {summary.tdvsp_date && <Pill label={formatDate(summary.tdvsp_date)} />}
+                    {summary.tdvsp_Account?.name && <Pill label={summary.tdvsp_Account.name} className={styles.pillClip} />}
+                  </div>
+                )}
+                {summary.tdvsp_summary && (
+                  <Caption1 className={styles.muted} style={twoLines}>
+                    {summary.tdvsp_summary}
+                  </Caption1>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
-
-      {/* View Dialog */}
-      <Dialog open={viewDialogOpen} onOpenChange={(_, d) => { setViewDialogOpen(d.open); if (!d.open) { setIsEditing(false); setEditingId(null); } }}>
-        <DialogSurface style={{ maxWidth: "700px", width: "700px" }}>
-          <DialogBody>
-            <DialogTitle
-              action={
-                <Button
-                  appearance="subtle"
-                  icon={<Dismiss24Regular />}
-                  onClick={() => setViewDialogOpen(false)}
-                />
-              }
-            >
-              Summary Details
-            </DialogTitle>
-            <DialogContent>
-              {viewingSummary && (
-                <>
-                  <div className={styles.viewField}>
-                    <Label>Name</Label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.tdvsp_name}
-                        onChange={(_, d) => setFormData({ ...formData, tdvsp_name: d.value })}
-                      />
-                    ) : (
-                      <Text block size={400} weight="semibold">
-                        {viewingSummary.tdvsp_name}
-                      </Text>
-                    )}
-                  </div>
-                  <div className={styles.viewGrid}>
-                    <div className={styles.viewField}>
-                      <Label>Date</Label>
-                      {isEditing ? (
-                        <Input
-                          type="date"
-                          value={formData.tdvsp_date}
-                          onChange={(_, d) => setFormData({ ...formData, tdvsp_date: d.value })}
-                        />
-                      ) : (
-                        viewingSummary.tdvsp_date
-                          ? renderBadge(formatDate(viewingSummary.tdvsp_date), dateBadgeColors)
-                          : <Text block size={400}>--</Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Account</Label>
-                      {isEditing ? (
-                        <Dropdown
-                          placeholder="Select account"
-                          value={accounts.find((a) => a.accountid === formData.accountId)?.name ?? ""}
-                          onOptionSelect={(_, d) => setFormData({ ...formData, accountId: d.optionValue ?? "" })}
-                        >
-                          <Option value="" text="(None)">(None)</Option>
-                          {accounts.map((a) => (
-                            <Option key={a.accountid} value={a.accountid!} text={a.name}>{a.name}</Option>
-                          ))}
-                        </Dropdown>
-                      ) : (
-                        viewingSummary.tdvsp_Account?.name
-                          ? renderBadge(viewingSummary.tdvsp_Account.name, accountBadgeColors)
-                          : <Text block size={400}>--</Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Project</Label>
-                      {isEditing ? (
-                        <Dropdown
-                          placeholder="Select project"
-                          value={projects.find((p) => p.tdvsp_projectid === formData.projectId)?.tdvsp_name ?? ""}
-                          onOptionSelect={(_, d) => setFormData({ ...formData, projectId: d.optionValue ?? "" })}
-                        >
-                          <Option value="" text="(None)">(None)</Option>
-                          {projects.map((p) => (
-                            <Option key={p.tdvsp_projectid} value={p.tdvsp_projectid!}>{p.tdvsp_name}</Option>
-                          ))}
-                        </Dropdown>
-                      ) : (
-                        <Text block size={400}>{projects.find((p) => p.tdvsp_projectid === viewingSummary._tdvsp_project_value)?.tdvsp_name || "--"}</Text>
-                      )}
-                    </div>
-                  </div>
-                  <div className={styles.viewField}>
-                    <Label>Summary</Label>
-                    {isEditing ? (
-                      <>
-                        <Textarea
-                          value={formData.tdvsp_summary}
-                          onChange={(_, d) => setFormData({ ...formData, tdvsp_summary: d.value })}
-                          rows={10}
-                          style={{ resize: "vertical", minHeight: "200px" }}
-                          maxLength={5000}
-                        />
-                        <Caption1 style={{ color: tokens.colorNeutralForeground3, textAlign: "right" }}>
-                          {formData.tdvsp_summary.length} / 5000
-                        </Caption1>
-                      </>
-                    ) : (
-                      <div className={styles.summaryText}>
-                        <Text size={400}>
-                          {viewingSummary.tdvsp_summary || "--"}
-                        </Text>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </DialogContent>
-            <DialogActions>
-              {isEditing ? (
-                <>
-                  <Button appearance="secondary" disabled={saving} onClick={() => { setIsEditing(false); setEditingId(null); }}>Cancel</Button>
-                  <Button appearance="primary" onClick={handleSaveEdit} disabled={saving}>
-                    {saving ? <><Spinner size="tiny" /> Saving...</> : "Save"}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  appearance="primary"
-                  icon={<Edit24Regular />}
-                  onClick={() => viewingSummary && openEdit(viewingSummary)}
-                >
-                  Edit
-                </Button>
-              )}
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
 
       <ConfirmDeactivateDialog
         target={deactivateTarget}

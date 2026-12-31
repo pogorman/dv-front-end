@@ -6,17 +6,17 @@ import {
   tokens,
   Text,
   Caption1,
-  Body1,
   Subtitle1,
-  Badge,
   Button,
   Spinner,
   Input,
   Label,
+  Link,
   Textarea,
   Dropdown,
   Option,
   Card,
+  Tooltip,
   Dialog,
   DialogSurface,
   DialogBody,
@@ -34,10 +34,7 @@ import {
 } from "@fluentui/react-components";
 import {
   Add24Regular,
-  Edit24Regular,
-  Delete24Regular,
-  Dismiss24Regular,
-  Sparkle24Filled,
+  Archive20Regular,
   Search24Regular,
   TextBulletListLtr20Regular,
   Grid20Regular,
@@ -47,9 +44,9 @@ import {
   Account,
   TaskStatus,
   taskStatusLabels,
+  TaskPriority,
   taskPriorityLabels,
   taskPriorityOrder,
-  TaskType,
 } from "../types";
 import {
   getActionItems,
@@ -58,37 +55,19 @@ import {
   updateActionItem,
   deactivateActionItem,
 } from "../services/dataverseService";
-import { NotesTimeline } from "../components/NotesTimeline";
+import { PriorityChoice, StatusChoice } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
+import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { unparkItem } from "../utils/parkingLot";
 import { formatDate, isOverdue } from "../utils/formatDate";
-import { statusShortLabels, statusColors, priorityShortLabels, priorityColors } from "../utils/taskMeta";
-import { priorityToColor, priorityToBackground, colorToPriority } from "../utils/tileColors";
-import TileColorPicker from "../components/TileColorPicker";
-
-const renderBadge = (label: string, colors: { bg: string; text: string }) => (
-  <span style={{
-    display: "inline-block",
-    padding: "2px 8px",
-    borderRadius: "4px",
-    fontSize: "12px",
-    backgroundColor: colors.bg,
-    color: colors.text,
-    fontWeight: 500,
-  }}>{label}</span>
-);
+import { COMPLETE_STATUS, PERSONAL_TYPE, statusShortLabels, priorityShortLabels } from "../utils/taskMeta";
 
 const useStyles = makeStyles({
   container: {
     display: "flex",
     flexDirection: "column",
     ...shorthands.gap("16px"),
-  },
-  pageHeader: {
-    display: "flex",
-    alignItems: "center",
-    ...shorthands.gap("10px"),
-    ...shorthands.padding("0", "4px"),
   },
   tileGrid: {
     display: "flex",
@@ -108,17 +87,16 @@ const useStyles = makeStyles({
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     cursor: "pointer",
     transition: "background-color 0.15s ease",
-    position: "relative" as const,
     ":hover": {
       backgroundColor: tokens.colorNeutralBackground1Hover,
     },
   },
   tileName: {
     fontWeight: 600,
-    fontSize: "13px",
+    fontSize: "14px",
     lineHeight: "1.3",
+    textAlign: "left",
     wordBreak: "break-word" as const,
-    paddingRight: "4px",
   },
   tileMeta: {
     display: "flex",
@@ -127,33 +105,33 @@ const useStyles = makeStyles({
     width: "100%",
     marginTop: "8px",
   },
+  tilePills: {
+    display: "flex",
+    flexWrap: "wrap" as const,
+    ...shorthands.gap("4px"),
+  },
   emptyState: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    ...shorthands.padding("48px"),
     color: tokens.colorNeutralForeground3,
-    fontStyle: "italic",
-    ...shorthands.padding("20px"),
-  },
-  viewLayout: {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    ...shorthands.gap("16px"),
-  },
-  viewDetails: {
-    display: "flex",
-    flexDirection: "column",
-  },
-  viewField: {
-    marginBottom: "12px",
-  },
-  viewNotes: {
-    display: "flex",
-    flexDirection: "column",
   },
   nameLink: {
-    cursor: "pointer",
-    color: tokens.colorBrandForeground1,
-    ":hover": {
-      textDecoration: "underline",
-    },
+    display: "block",
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontWeight: 600,
+    textAlign: "left",
+  },
+  overdue: {
+    color: tokens.colorPaletteRedForeground1,
+    fontWeight: 600,
+  },
+  muted: {
+    color: tokens.colorNeutralForeground3,
   },
   toolbar: {
     display: "flex",
@@ -175,7 +153,6 @@ const useStyles = makeStyles({
     ...shorthands.borderRadius("8px"),
     overflow: "hidden" as const,
     border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderLeft: "3px solid #22d3ee",
     boxShadow: "none",
   },
   formGrid: {
@@ -206,10 +183,10 @@ const useStyles = makeStyles({
 const columnSizes: Record<string, React.CSSProperties> = {
   date: { flex: "0 0 95px", minWidth: 95 },
   name: { flex: "3 1 200px", minWidth: 200 },
-  taskStatus: { flex: "0 0 150px", minWidth: 150 },
-  taskPriority: { flex: "0 0 115px", minWidth: 115 },
+  taskStatus: { flex: "0 0 165px", minWidth: 165 },
+  taskPriority: { flex: "0 0 140px", minWidth: 140 },
   customer: { flex: "1.5 1 120px", minWidth: 120 },
-  actions: { flex: "0 0 72px", minWidth: 72 },
+  actions: { flex: "0 0 48px", minWidth: 48 },
 };
 
 const emptyForm = {
@@ -218,13 +195,14 @@ const emptyForm = {
   tdvsp_description: "",
   tdvsp_taskstatus: "",
   tdvsp_priority: "",
-  tdvsp_tasktype: "468510000",
+  tdvsp_tasktype: String(PERSONAL_TYPE),
   customerAccountId: "",
 };
 
 export const Personal: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [items, setItems] = useState<ActionItem[]>([]);
@@ -234,32 +212,27 @@ export const Personal: React.FC = () => {
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
 
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [viewingItem, setViewingItem] = useState<ActionItem | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState(emptyForm);
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
     (localStorage.getItem("og-personal-view-mode") as "list" | "tiles") || "tiles"
   );
 
-
-
   const toggleViewMode = (mode: "list" | "tiles") => {
     setViewMode(mode);
     localStorage.setItem("og-personal-view-mode", mode);
   };
 
-  const loadItems = useCallback(async () => {
-    setLoading(true);
+  // quiet = refresh in place, without swapping the list for a spinner
+  const loadItems = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
-      const [allItems, accts] = await Promise.all([getActionItems(), getAccounts()]);
+      const allItems = await getActionItems();
+      // Personal tasks that aren't complete, soonest first
       const personal = allItems
-        .filter((t) => t.tdvsp_tasktype === (468510000 as TaskType) && t.tdvsp_taskstatus !== (468510005 as TaskStatus))
+        .filter((t) => t.tdvsp_tasktype === PERSONAL_TYPE && t.tdvsp_taskstatus !== COMPLETE_STATUS)
         .sort((a, b) => new Date(a.tdvsp_date).getTime() - new Date(b.tdvsp_date).getTime());
       setItems(personal);
-      setAccounts(accts);
     } catch (err) {
       console.error("Failed to load personal items:", err);
     } finally {
@@ -267,45 +240,44 @@ export const Personal: React.FC = () => {
     }
   }, []);
 
+  const loadAccounts = useCallback(async () => {
+    try {
+      const data = await getAccounts();
+      setAccounts(data);
+    } catch (err) {
+      console.error("Failed to load accounts:", err);
+    }
+  }, []);
+
   useEffect(() => {
     loadItems();
-  }, [loadItems]);
+    loadAccounts();
+  }, [loadItems, loadAccounts]);
 
-  // Auto-open new dialog if ?new=true
+  // A task was changed in the side panel or on another page
+  useDataChanged(["task"], () => loadItems(true));
+  useDataChanged(["account"], loadAccounts);
+
+  // Auto-open the new dialog if ?new=true, or the task's panel if ?view=<id>
   useEffect(() => {
     if (searchParams.get("new") === "true") {
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+    const viewId = searchParams.get("view");
+    if (viewId) {
+      openRecord({ type: "task", id: viewId });
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, openRecord]);
 
   const openNew = () => {
-    setEditingId(null);
     setFormData(emptyForm);
     setDialogOpen(true);
   };
 
-  const openView = (item: ActionItem) => {
-    setIsEditing(false);
-    setEditingId(null);
-    setViewingItem(item);
-    setViewDialogOpen(true);
-  };
-
-  const openEdit = (item: ActionItem) => {
-    setViewingItem(item);
-    setViewDialogOpen(true);
-    setEditingId(item.tdvsp_actionitemid ?? null);
-    setFormData({
-      tdvsp_name: item.tdvsp_name,
-      tdvsp_date: item.tdvsp_date,
-      tdvsp_description: item.tdvsp_description || "",
-      tdvsp_taskstatus: item.tdvsp_taskstatus != null ? String(item.tdvsp_taskstatus) : "",
-      tdvsp_priority: item.tdvsp_priority != null ? String(item.tdvsp_priority) : "",
-      tdvsp_tasktype: item.tdvsp_tasktype != null ? String(item.tdvsp_tasktype) : "468510000",
-      customerAccountId: item._tdvsp_customer_value || "",
-    });
-    setIsEditing(true);
+  const openTask = (item: ActionItem) => {
+    if (item.tdvsp_actionitemid) openRecord({ type: "task", id: item.tdvsp_actionitemid });
   };
 
   const buildPayload = () => {
@@ -323,7 +295,7 @@ export const Personal: React.FC = () => {
       tdvsp_description: formData.tdvsp_description || undefined,
       tdvsp_taskstatus: formData.tdvsp_taskstatus ? Number(formData.tdvsp_taskstatus) : undefined,
       tdvsp_priority: formData.tdvsp_priority ? Number(formData.tdvsp_priority) : undefined,
-      tdvsp_tasktype: formData.tdvsp_tasktype ? Number(formData.tdvsp_tasktype) : 468510000,
+      tdvsp_tasktype: formData.tdvsp_tasktype ? Number(formData.tdvsp_tasktype) : PERSONAL_TYPE,
     };
     if (formData.customerAccountId) {
       payload["tdvsp_Customer@odata.bind"] = `/accounts(${formData.customerAccountId})`;
@@ -338,6 +310,7 @@ export const Personal: React.FC = () => {
       setDialogOpen(false);
       setFormData(emptyForm);
       loadItems();
+      notifyDataChanged("task");
       notify("Task created");
     } catch (err) {
       console.error("Failed to save task:", err);
@@ -347,22 +320,22 @@ export const Personal: React.FC = () => {
     }
   };
 
-  const handleSaveEdit = async () => {
-    if (!editingId) return;
-    setSaving(true);
+  // Change status or priority straight from the list: show it at once, put it back if the save fails
+  const changeField = async (item: ActionItem, changes: { tdvsp_taskstatus?: TaskStatus; tdvsp_priority?: TaskPriority }) => {
+    const id = item.tdvsp_actionitemid;
+    if (!id) return;
+    setItems((current) => current.map((t) => (t.tdvsp_actionitemid === id ? { ...t, ...changes } : t)));
     try {
-      await updateActionItem(editingId, buildPayload());
-      setIsEditing(false);
-      setEditingId(null);
-      await loadItems();
-      const updated = items.find((t) => t.tdvsp_actionitemid === viewingItem?.tdvsp_actionitemid);
-      if (updated) setViewingItem(updated);
-      notify("Task updated");
+      await updateActionItem(id, changes);
+      notifyDataChanged("task");
+      // This page hides completed tasks, so say where the task went
+      if (changes.tdvsp_taskstatus === COMPLETE_STATUS) {
+        notify("Task completed", "Completed tasks aren't shown here. You'll find it on Tasks.");
+      }
     } catch (err) {
-      console.error("Failed to save task:", err);
-      notify("Failed to save task", undefined, "error");
-    } finally {
-      setSaving(false);
+      console.error("Failed to update task:", err);
+      setItems((current) => current.map((t) => (t.tdvsp_actionitemid === id ? item : t)));
+      notify("Couldn't update the task", "The change was undone. Try again.", "error");
     }
   };
 
@@ -370,9 +343,11 @@ export const Personal: React.FC = () => {
     setSaving(true);
     try {
       await deactivateActionItem(id);
-      setViewDialogOpen(false);
-      setDeactivateTarget(null);
-      await loadItems();
+      // A deactivated record leaves the parking lot too
+      unparkItem(id);
+      notifyDataChanged("parking");
+      loadItems(true);
+      notifyDataChanged("task");
       notify("Task deactivated");
     } catch (err) {
       console.error("Failed to deactivate task:", err);
@@ -396,52 +371,37 @@ export const Personal: React.FC = () => {
       columnId: "date",
       compare: (a, b) => (a.tdvsp_date ?? "").localeCompare(b.tdvsp_date ?? ""),
       renderHeaderCell: () => "Date",
-      renderCell: (item) => {
-        const overdue = item.tdvsp_date ? isOverdue(item.tdvsp_date, item.tdvsp_taskstatus) : false;
-        return (
-          <Text style={overdue ? { color: "#f87171", fontWeight: 600 } : undefined}>
-            {item.tdvsp_date ? formatDate(item.tdvsp_date) : "--"}
-          </Text>
-        );
-      },
+      renderCell: (item) => (
+        <Text className={isOverdue(item.tdvsp_date, item.tdvsp_taskstatus) ? styles.overdue : undefined}>
+          {item.tdvsp_date ? formatDate(item.tdvsp_date) : "--"}
+        </Text>
+      ),
     }),
     createTableColumn({
       columnId: "name",
       compare: (a, b) => (a.tdvsp_name ?? "").localeCompare(b.tdvsp_name ?? ""),
       renderHeaderCell: () => "Name",
       renderCell: (item) => (
-        <Text
-          weight="semibold"
-          className={styles.nameLink}
-          onClick={() => openView(item)}
-          style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-          title={item.tdvsp_name}
-        >
+        <Link as="button" className={styles.nameLink} onClick={() => openTask(item)} title={item.tdvsp_name}>
           {item.tdvsp_name}
-        </Text>
+        </Link>
       ),
     }),
     createTableColumn({
       columnId: "taskStatus",
       compare: (a, b) => (a.tdvsp_taskstatus ?? 0) - (b.tdvsp_taskstatus ?? 0),
       renderHeaderCell: () => "Status",
-      renderCell: (item) => {
-        if (item.tdvsp_taskstatus == null) return <Text>--</Text>;
-        const label = statusShortLabels[item.tdvsp_taskstatus] ?? "--";
-        const colors = statusColors[item.tdvsp_taskstatus];
-        return colors ? renderBadge(label, colors) : <Text>{label}</Text>;
-      },
+      renderCell: (item) => (
+        <StatusChoice value={item.tdvsp_taskstatus} onChange={(v) => changeField(item, { tdvsp_taskstatus: v as TaskStatus })} />
+      ),
     }),
     createTableColumn({
       columnId: "taskPriority",
       compare: (a, b) => (a.tdvsp_priority ?? 0) - (b.tdvsp_priority ?? 0),
       renderHeaderCell: () => "Priority",
-      renderCell: (item) => {
-        if (item.tdvsp_priority == null) return <Text>--</Text>;
-        const label = priorityShortLabels[item.tdvsp_priority] ?? "--";
-        const colors = priorityColors[item.tdvsp_priority];
-        return colors ? renderBadge(label, colors) : <Text>{label}</Text>;
-      },
+      renderCell: (item) => (
+        <PriorityChoice value={item.tdvsp_priority} onChange={(v) => changeField(item, { tdvsp_priority: v as TaskPriority })} />
+      ),
     }),
     createTableColumn({
       columnId: "customer",
@@ -461,39 +421,23 @@ export const Personal: React.FC = () => {
       columnId: "actions",
       renderHeaderCell: () => "",
       renderCell: (item) => (
-        <div style={{ display: "flex", gap: 4 }}>
+        <Tooltip content="Deactivate" relationship="label">
           <Button
             appearance="subtle"
-            icon={<Edit24Regular />}
+            icon={<Archive20Regular />}
             size="small"
-            title="Edit"
-            onClick={() => openEdit(item)}
-          />
-          <Button
-            appearance="subtle"
-            icon={<Delete24Regular />}
-            size="small"
-            title="Deactivate"
             disabled={saving}
             onClick={() =>
               item.tdvsp_actionitemid && setDeactivateTarget({ id: item.tdvsp_actionitemid, name: item.tdvsp_name })
             }
           />
-        </div>
+        </Tooltip>
       ),
     }),
   ];
 
-  if (loading) {
-    return <Spinner label="Loading personal tasks..." />;
-  }
-
   return (
     <div className={styles.container}>
-      <div className={styles.pageHeader}>
-        <Sparkle24Filled style={{ color: "#22d3ee", fontSize: 28 }} />
-        <Subtitle1 style={{ fontFamily: "Inter, monospace", letterSpacing: "0.05em", textTransform: "lowercase" }}>personal</Subtitle1>
-      </div>
       <div className={styles.toolbar}>
         <div className={styles.toolbarLeft}>
           <Input
@@ -580,41 +524,20 @@ export const Personal: React.FC = () => {
         </Dialog>
       </div>
 
-      {filtered.length === 0 ? (
-        <Body1 className={styles.emptyState}>No personal tasks</Body1>
-      ) : viewMode === "tiles" ? (
-        <div className={styles.tileGrid}>
-          {filtered.map((t) => (
-            <div
-              key={t.tdvsp_actionitemid}
-              className={`${styles.tile} tile-color-host`}
-              onClick={() => openView(t)}
-              style={{ position: "relative", backgroundColor: priorityToBackground(t.tdvsp_priority) }}
-            >
-              <TileColorPicker currentColor={priorityToColor(t.tdvsp_priority)} onColorChange={async (color) => { try { await updateActionItem(t.tdvsp_actionitemid!, { tdvsp_priority: colorToPriority(color) ?? undefined }); loadItems(); } catch (err) { console.error(err); } }} />
-              <Text className={styles.tileName}>{t.tdvsp_name}</Text>
-              <div className={styles.tileMeta}>
-                <Caption1
-                  style={t.tdvsp_date && isOverdue(t.tdvsp_date, t.tdvsp_taskstatus) ? { color: "#f87171", fontWeight: 600 } : { color: tokens.colorNeutralForeground3 }}
-                >
-                  {t.tdvsp_date ? formatDate(t.tdvsp_date) : "No date"}
-                </Caption1>
-                <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
-                  {t.tdvsp_priority === 468510002 && (
-                    <Badge appearance="filled" size="small" color="danger">Top Priority</Badge>
-                  )}
-                  {t.tdvsp_date && isOverdue(t.tdvsp_date, t.tdvsp_taskstatus) && t.tdvsp_priority !== 468510002 && (
-                    <Badge appearance="filled" size="small" color="warning">Overdue</Badge>
-                  )}
-                  {t.tdvsp_taskstatus != null && statusColors[t.tdvsp_taskstatus] && (
-                    renderBadge(statusShortLabels[t.tdvsp_taskstatus] ?? "", statusColors[t.tdvsp_taskstatus])
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
+      {loading ? (
+        <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
+          <Spinner label="Loading personal tasks..." />
         </div>
-      ) : (
+      ) : filtered.length === 0 ? (
+        <div className={styles.emptyState}>
+          <Subtitle1>{items.length === 0 ? "No personal tasks yet" : "No personal tasks match"}</Subtitle1>
+          <Caption1 style={{ marginTop: 8 }}>
+            {items.length === 0
+              ? "Add one with New Personal Task, or press Ctrl+K from anywhere. Completed tasks aren't shown here."
+              : "Try a different search."}
+          </Caption1>
+        </div>
+      ) : viewMode === "list" ? (
         <Card className={styles.card}>
           <DataGrid
             items={filtered}
@@ -644,123 +567,28 @@ export const Personal: React.FC = () => {
             </DataGridBody>
           </DataGrid>
         </Card>
-      )}
-
-      {/* View/Edit Dialog */}
-      <Dialog open={viewDialogOpen} onOpenChange={(_, d) => { setViewDialogOpen(d.open); if (!d.open) { setIsEditing(false); setEditingId(null); } }}>
-        <DialogSurface style={{ maxWidth: "70vw", width: "70vw" }}>
-          <DialogBody>
-            <DialogTitle
-              action={<Button appearance="subtle" icon={<Dismiss24Regular />} onClick={() => setViewDialogOpen(false)} />}
-            >
-              Task Details
-            </DialogTitle>
-            <DialogContent>
-              {viewingItem && (
-                <div className={styles.viewLayout}>
-                  <div className={styles.viewDetails}>
-                    <div className={styles.viewField}>
-                      <Label>Name</Label>
-                      {isEditing ? (
-                        <Input value={formData.tdvsp_name} onChange={(_, d) => setFormData({ ...formData, tdvsp_name: d.value })} />
-                      ) : (
-                        <Text block size={400} weight="semibold">{viewingItem.tdvsp_name}</Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Description</Label>
-                      {isEditing ? (
-                        <Textarea value={formData.tdvsp_description} onChange={(_, d) => setFormData({ ...formData, tdvsp_description: d.value })} rows={4} resize="vertical" />
-                      ) : (
-                        <Text block size={400} style={{ whiteSpace: "pre-wrap" }}>{viewingItem.tdvsp_description || "--"}</Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Date</Label>
-                      {isEditing ? (
-                        <Input type="date" value={formData.tdvsp_date} onChange={(_, d) => setFormData({ ...formData, tdvsp_date: d.value })} />
-                      ) : (
-                        <Text block size={400} style={viewingItem.tdvsp_date && isOverdue(viewingItem.tdvsp_date, viewingItem.tdvsp_taskstatus) ? { color: "#f87171", fontWeight: 600 } : undefined}>
-                          {viewingItem.tdvsp_date ? formatDate(viewingItem.tdvsp_date) : "--"}
-                        </Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Status</Label>
-                      {isEditing ? (
-                        <Dropdown value={formData.tdvsp_taskstatus ? (statusShortLabels[Number(formData.tdvsp_taskstatus)] ?? "") : ""} selectedOptions={formData.tdvsp_taskstatus ? [formData.tdvsp_taskstatus] : []} onOptionSelect={(_, d) => setFormData({ ...formData, tdvsp_taskstatus: d.optionValue ?? "" })}>
-                          {Object.entries(taskStatusLabels).map(([val, label]) => (
-                            <Option key={val} value={val}>{label}</Option>
-                          ))}
-                        </Dropdown>
-                      ) : (
-                        viewingItem.tdvsp_taskstatus != null && statusColors[viewingItem.tdvsp_taskstatus]
-                          ? renderBadge(statusShortLabels[viewingItem.tdvsp_taskstatus] ?? "--", statusColors[viewingItem.tdvsp_taskstatus])
-                          : <Text block size={400}>--</Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Priority</Label>
-                      {isEditing ? (
-                        <Dropdown value={formData.tdvsp_priority ? (priorityShortLabels[Number(formData.tdvsp_priority)] ?? "") : ""} selectedOptions={formData.tdvsp_priority ? [formData.tdvsp_priority] : []} onOptionSelect={(_, d) => setFormData({ ...formData, tdvsp_priority: d.optionValue ?? "" })}>
-                          {taskPriorityOrder.map((val) => (
-                            <Option key={val} value={String(val)}>{taskPriorityLabels[val]}</Option>
-                          ))}
-                        </Dropdown>
-                      ) : (
-                        viewingItem.tdvsp_priority != null && priorityColors[viewingItem.tdvsp_priority]
-                          ? renderBadge(priorityShortLabels[viewingItem.tdvsp_priority] ?? "--", priorityColors[viewingItem.tdvsp_priority])
-                          : <Text block size={400}>--</Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Account</Label>
-                      {isEditing ? (
-                        <Dropdown value={accounts.find((a) => a.accountid === formData.customerAccountId)?.name ?? ""} selectedOptions={formData.customerAccountId ? [formData.customerAccountId] : []} onOptionSelect={(_, d) => setFormData({ ...formData, customerAccountId: d.optionValue ?? "" })}>
-                          <Option value="">None</Option>
-                          {accounts.map((a) => (
-                            <Option key={a.accountid} value={a.accountid!}>{a.name}</Option>
-                          ))}
-                        </Dropdown>
-                      ) : (
-                        <Text block size={400}>{viewingItem.tdvsp_Customer?.name || "--"}</Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Created On</Label>
-                      <Text block size={400}>{viewingItem.createdon ? formatDate(viewingItem.createdon) : "--"}</Text>
-                    </div>
-                  </div>
-                  <div className={styles.viewNotes}>
-                    <NotesTimeline
-                      entityId={viewingItem.tdvsp_actionitemid!}
-                      odataBindKey="objectid_tdvsp_actionitem@odata.bind"
-                      entitySetPath="/tdvsp_actionitems"
-                    />
-                  </div>
+      ) : (
+        <div className={styles.tileGrid}>
+          {filtered.map((t) => (
+            // The whole tile opens the task for the mouse; the name is the button for the keyboard
+            <div key={t.tdvsp_actionitemid} className={styles.tile} onClick={() => openTask(t)}>
+              <Link as="button" className={styles.tileName} onClick={() => openTask(t)}>
+                {t.tdvsp_name}
+              </Link>
+              <div className={styles.tileMeta}>
+                <Caption1 className={isOverdue(t.tdvsp_date, t.tdvsp_taskstatus) ? styles.overdue : styles.muted}>
+                  {t.tdvsp_date ? formatDate(t.tdvsp_date) : "No date"}
+                </Caption1>
+                {t.tdvsp_Customer?.name && <Caption1 className={styles.muted}>{t.tdvsp_Customer.name}</Caption1>}
+                <div className={styles.tilePills}>
+                  <PriorityChoice value={t.tdvsp_priority} onChange={(v) => changeField(t, { tdvsp_priority: v as TaskPriority })} />
+                  <StatusChoice value={t.tdvsp_taskstatus} onChange={(v) => changeField(t, { tdvsp_taskstatus: v as TaskStatus })} />
                 </div>
-              )}
-            </DialogContent>
-            <DialogActions>
-              {isEditing ? (
-                <>
-                  <Button appearance="secondary" disabled={saving} onClick={() => { setIsEditing(false); setEditingId(null); }}>Cancel</Button>
-                  <Button appearance="primary" onClick={handleSaveEdit} disabled={saving || !formData.tdvsp_name.trim()}>
-                    {saving ? <><Spinner size="tiny" /> Saving...</> : "Save"}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button appearance="primary" icon={<Edit24Regular />} onClick={() => viewingItem && openEdit(viewingItem)}>Edit</Button>
-                  <Button appearance="secondary" onClick={() => viewingItem && setDeactivateTarget({ id: viewingItem.tdvsp_actionitemid!, name: viewingItem.tdvsp_name })} disabled={saving}>
-                    Deactivate
-                  </Button>
-                </>
-              )}
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <ConfirmDeactivateDialog
         target={deactivateTarget}

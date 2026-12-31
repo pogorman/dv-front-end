@@ -8,6 +8,7 @@ import {
   Button,
   Input,
   Label,
+  Link,
   Text,
   Subtitle1,
   Caption1,
@@ -21,6 +22,7 @@ import {
   Dropdown,
   Option,
   Textarea,
+  Tooltip,
   DataGrid,
   DataGridHeader,
   DataGridHeaderCell,
@@ -33,10 +35,7 @@ import {
 import {
   Add24Regular,
   Search24Regular,
-  Flash24Filled,
-  Edit24Regular,
-  Delete24Regular,
-  Dismiss24Regular,
+  Archive20Regular,
   TextBulletListLtr20Regular,
   Grid20Regular,
 } from "@fluentui/react-icons";
@@ -45,30 +44,14 @@ import { formatDate } from "../utils/formatDate";
 import {
   getImpacts,
   createImpact,
-  updateImpact,
   deactivateImpact,
   getAccounts,
 } from "../services/dataverseService";
+import { Pill } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-
-const renderBadge = (label: string, colors: { bg: string; text: string }) => (
-  <span style={{
-    display: "inline-block",
-    padding: "2px 8px",
-    borderRadius: "4px",
-    fontSize: "12px",
-    fontWeight: 500,
-    backgroundColor: colors.bg,
-    color: colors.text,
-    whiteSpace: "nowrap",
-  }}>
-    {label}
-  </span>
-);
-
-const dateBadgeColors = { bg: "rgba(245, 158, 11, 0.15)", text: "#f59e0b" };
-const accountBadgeColors = { bg: "rgba(74, 158, 255, 0.15)", text: "#4a9eff" };
+import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { unparkItem } from "../utils/parkingLot";
 
 const useStyles = makeStyles({
   container: {
@@ -91,13 +74,7 @@ const useStyles = makeStyles({
     ...shorthands.borderRadius("8px"),
     overflow: "hidden",
     border: `1px solid ${tokens.colorNeutralStroke1}`,
-    borderLeft: "3px solid #f59e0b",
     boxShadow: "none",
-  },
-  pageHeader: {
-    display: "flex",
-    alignItems: "center",
-    ...shorthands.gap("10px"),
   },
   formGrid: {
     display: "grid",
@@ -123,19 +100,36 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
   },
   nameLink: {
-    cursor: "pointer",
-    color: tokens.colorBrandForeground1,
-    ":hover": {
-      textDecoration: "underline",
-    },
+    display: "block",
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontWeight: 600,
+    textAlign: "left",
   },
-  viewField: {
-    marginBottom: "16px",
+  // One line of text, cut short with an ellipsis
+  oneLine: {
+    display: "block",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
-  viewGrid: {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    ...shorthands.gap("16px"),
+  muted: {
+    color: tokens.colorNeutralForeground3,
+  },
+  tilePills: {
+    display: "flex",
+    flexWrap: "wrap" as const,
+    ...shorthands.gap("4px"),
+  },
+  // Keeps a long account name inside the tile
+  pillClip: {
+    display: "inline-block",
+    maxWidth: "100%",
+    lineHeight: "22px",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
   },
   tileGrid: {
     display: "flex",
@@ -154,17 +148,16 @@ const useStyles = makeStyles({
     ...shorthands.borderRadius("8px"),
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     cursor: "pointer",
-    transition: "background-color 0.15s ease",
     ":hover": {
       backgroundColor: tokens.colorNeutralBackground1Hover,
     },
   },
   tileName: {
     fontWeight: 600,
-    fontSize: "13px",
+    fontSize: "14px",
     lineHeight: "1.3",
+    textAlign: "left",
     wordBreak: "break-word" as const,
-    paddingRight: "4px",
   },
   tileMeta: {
     display: "flex",
@@ -182,12 +175,20 @@ const useStyles = makeStyles({
   },
 });
 
+// Two lines of text at most, then an ellipsis
+const twoLines: React.CSSProperties = {
+  display: "-webkit-box",
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: "vertical",
+  overflow: "hidden",
+};
+
 const columnSizes: Record<string, React.CSSProperties> = {
   date: { flex: "0 0 95px", minWidth: 95 },
   name: { flex: "3 1 200px", minWidth: 200 },
   description: { flex: "2 1 180px", minWidth: 180 },
   customer: { flex: "1.5 1 120px", minWidth: 120 },
-  actions: { flex: "0 0 72px", minWidth: 72 },
+  actions: { flex: "0 0 48px", minWidth: 48 },
 };
 
 interface FormData {
@@ -207,17 +208,14 @@ const emptyForm: FormData = {
 export const Impacts: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
   const [impacts, setImpacts] = useState<Impact[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [viewingImpact, setViewingImpact] = useState<Impact | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
@@ -229,8 +227,9 @@ export const Impacts: React.FC = () => {
     localStorage.setItem("og-impacts-view-mode", mode);
   };
 
-  const loadImpacts = useCallback(async () => {
-    setLoading(true);
+  // quiet = refresh in place, without swapping the list for a spinner
+  const loadImpacts = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const data = await getImpacts();
       setImpacts(data);
@@ -255,38 +254,30 @@ export const Impacts: React.FC = () => {
     loadAccounts();
   }, [loadImpacts, loadAccounts]);
 
-  // Auto-open new dialog if ?new=true
+  // An impact was changed in the side panel or on another page
+  useDataChanged(["impact"], () => loadImpacts(true));
+  useDataChanged(["account"], loadAccounts);
+
+  // Auto-open the new dialog if ?new=true, or the impact's panel if ?view=<id>
   useEffect(() => {
     if (searchParams.get("new") === "true") {
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+    const viewId = searchParams.get("view");
+    if (viewId) {
+      openRecord({ type: "impact", id: viewId });
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams, openRecord]);
 
   const openNew = () => {
-    setEditingId(null);
     setFormData(emptyForm);
     setDialogOpen(true);
   };
 
-  const openView = (impact: Impact) => {
-    setIsEditing(false);
-    setEditingId(null);
-    setViewingImpact(impact);
-    setViewDialogOpen(true);
-  };
-
-  const openEdit = (impact: Impact) => {
-    setViewingImpact(impact);
-    setViewDialogOpen(true);
-    setEditingId(impact.tdvsp_impactid ?? null);
-    setFormData({
-      tdvsp_name: impact.tdvsp_name,
-      tdvsp_description: impact.tdvsp_description,
-      tdvsp_date: impact.tdvsp_date ? impact.tdvsp_date.split("T")[0] : "",
-      customerAccountId: impact.tdvsp_Customer?.accountid ?? "",
-    });
-    setIsEditing(true);
+  const openImpact = (impact: Impact) => {
+    if (impact.tdvsp_impactid) openRecord({ type: "impact", id: impact.tdvsp_impactid });
   };
 
   const buildImpactPayload = () => {
@@ -313,27 +304,8 @@ export const Impacts: React.FC = () => {
       setDialogOpen(false);
       setFormData(emptyForm);
       loadImpacts();
+      notifyDataChanged("impact");
       notify("Impact created");
-    } catch (err) {
-      console.error("Failed to save impact:", err);
-      notify("Failed to save impact", undefined, "error");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveEdit = async () => {
-    if (!editingId) return;
-    setSaving(true);
-    try {
-      await updateImpact(editingId, buildImpactPayload());
-      setIsEditing(false);
-      setEditingId(null);
-      const updatedImpacts = await getImpacts();
-      setImpacts(updatedImpacts);
-      const updated = updatedImpacts.find((i) => i.tdvsp_impactid === viewingImpact?.tdvsp_impactid);
-      if (updated) setViewingImpact(updated);
-      notify("Impact updated");
     } catch (err) {
       console.error("Failed to save impact:", err);
       notify("Failed to save impact", undefined, "error");
@@ -346,7 +318,11 @@ export const Impacts: React.FC = () => {
     setSaving(true);
     try {
       await deactivateImpact(id);
-      loadImpacts();
+      // A deactivated record leaves the parking lot too
+      unparkItem(id);
+      notifyDataChanged("parking");
+      loadImpacts(true);
+      notifyDataChanged("impact");
       notify("Impact deactivated");
     } catch (err) {
       console.error("Failed to deactivate impact:", err);
@@ -371,25 +347,16 @@ export const Impacts: React.FC = () => {
       columnId: "date",
       compare: (a, b) => (a.tdvsp_date ?? "").localeCompare(b.tdvsp_date ?? ""),
       renderHeaderCell: () => "Date",
-      renderCell: (item) =>
-        item.tdvsp_date
-          ? renderBadge(formatDate(item.tdvsp_date), dateBadgeColors)
-          : <Text>--</Text>,
+      renderCell: (item) => <Text>{item.tdvsp_date ? formatDate(item.tdvsp_date) : "--"}</Text>,
     }),
     createTableColumn({
       columnId: "name",
       compare: (a, b) => (a.tdvsp_name ?? "").localeCompare(b.tdvsp_name ?? ""),
       renderHeaderCell: () => "Name",
       renderCell: (item) => (
-        <Text
-          weight="semibold"
-          className={styles.nameLink}
-          onClick={() => openView(item)}
-          style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-          title={item.tdvsp_name}
-        >
+        <Link as="button" className={styles.nameLink} onClick={() => openImpact(item)} title={item.tdvsp_name}>
           {item.tdvsp_name}
-        </Text>
+        </Link>
       ),
     }),
     createTableColumn({
@@ -397,10 +364,7 @@ export const Impacts: React.FC = () => {
       compare: (a, b) => (a.tdvsp_description ?? "").localeCompare(b.tdvsp_description ?? ""),
       renderHeaderCell: () => "Description",
       renderCell: (item) => (
-        <Text
-          style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-          title={item.tdvsp_description ?? ""}
-        >
+        <Text className={styles.oneLine} title={item.tdvsp_description ?? ""}>
           {item.tdvsp_description || "--"}
         </Text>
       ),
@@ -411,10 +375,7 @@ export const Impacts: React.FC = () => {
         (a.tdvsp_Customer?.name ?? "").localeCompare(b.tdvsp_Customer?.name ?? ""),
       renderHeaderCell: () => "Account",
       renderCell: (item) => (
-        <Text
-          style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-          title={item.tdvsp_Customer?.name ?? ""}
-        >
+        <Text className={styles.oneLine} title={item.tdvsp_Customer?.name ?? ""}>
           {item.tdvsp_Customer?.name ?? "--"}
         </Text>
       ),
@@ -423,35 +384,23 @@ export const Impacts: React.FC = () => {
       columnId: "actions",
       renderHeaderCell: () => "",
       renderCell: (item) => (
-        <div style={{ display: "flex", gap: 4 }}>
+        <Tooltip content="Deactivate" relationship="label">
           <Button
             appearance="subtle"
-            icon={<Edit24Regular />}
+            icon={<Archive20Regular />}
             size="small"
-            title="Edit"
-            onClick={() => openEdit(item)}
-          />
-          <Button
-            appearance="subtle"
-            icon={<Delete24Regular />}
-            size="small"
-            title="Deactivate"
             disabled={saving}
             onClick={() =>
               item.tdvsp_impactid && setDeactivateTarget({ id: item.tdvsp_impactid, name: item.tdvsp_name })
             }
           />
-        </div>
+        </Tooltip>
       ),
     }),
   ];
 
   return (
     <div className={styles.container}>
-      <div className={styles.pageHeader}>
-        <Flash24Filled style={{ color: "#f59e0b", fontSize: 28 }} />
-        <Subtitle1 style={{ fontFamily: "Inter, monospace", letterSpacing: "0.05em", textTransform: "lowercase" }}>impacts</Subtitle1>
-      </div>
       <div className={styles.toolbar}>
         <Input
           className={styles.searchBox}
@@ -505,7 +454,7 @@ export const Impacts: React.FC = () => {
                     />
                   </div>
                   <div className={styles.formField}>
-                    <Label>Customer (Account)</Label>
+                    <Label>Account</Label>
                     <Dropdown
                       placeholder="Select account"
                       value={
@@ -548,10 +497,9 @@ export const Impacts: React.FC = () => {
         </div>
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
-          <Flash24Filled style={{ fontSize: 48, color: "#f59e0b", marginBottom: 16 }} />
-          <Subtitle1>No impacts found</Subtitle1>
+          <Subtitle1>{impacts.length === 0 ? "No impacts yet" : "No impacts match"}</Subtitle1>
           <Caption1 style={{ marginTop: 8 }}>
-            Create your first impact to start tracking.
+            {impacts.length === 0 ? "Add one with New Impact." : "Try a different search."}
           </Caption1>
         </div>
       ) : viewMode === "list" ? (
@@ -587,121 +535,28 @@ export const Impacts: React.FC = () => {
       ) : (
         <div className={styles.tileGrid}>
           {filtered.map((impact) => (
-            <div key={impact.tdvsp_impactid} className={styles.tile} onClick={() => openView(impact)}>
-              <Text className={styles.tileName}>{impact.tdvsp_name}</Text>
+            // The whole tile opens the impact for the mouse; the name is the button for the keyboard
+            <div key={impact.tdvsp_impactid} className={styles.tile} onClick={() => openImpact(impact)}>
+              <Link as="button" className={styles.tileName} onClick={() => openImpact(impact)}>
+                {impact.tdvsp_name}
+              </Link>
               <div className={styles.tileMeta}>
-                {impact.tdvsp_date && renderBadge(formatDate(impact.tdvsp_date), dateBadgeColors)}
-                {impact.tdvsp_Customer?.name && renderBadge(impact.tdvsp_Customer.name, accountBadgeColors)}
-                {impact.tdvsp_description && <Caption1 style={{ color: tokens.colorNeutralForeground3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }}>{impact.tdvsp_description}</Caption1>}
+                {(impact.tdvsp_date || impact.tdvsp_Customer?.name) && (
+                  <div className={styles.tilePills}>
+                    {impact.tdvsp_date && <Pill label={formatDate(impact.tdvsp_date)} />}
+                    {impact.tdvsp_Customer?.name && <Pill label={impact.tdvsp_Customer.name} className={styles.pillClip} />}
+                  </div>
+                )}
+                {impact.tdvsp_description && (
+                  <Caption1 className={styles.muted} style={twoLines}>
+                    {impact.tdvsp_description}
+                  </Caption1>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
-
-      {/* View Dialog */}
-      <Dialog open={viewDialogOpen} onOpenChange={(_, d) => { setViewDialogOpen(d.open); if (!d.open) { setIsEditing(false); setEditingId(null); } }}>
-        <DialogSurface>
-          <DialogBody>
-            <DialogTitle
-              action={
-                <Button
-                  appearance="subtle"
-                  icon={<Dismiss24Regular />}
-                  onClick={() => setViewDialogOpen(false)}
-                />
-              }
-            >
-              Impact Details
-            </DialogTitle>
-            <DialogContent>
-              {viewingImpact && (
-                <>
-                  <div className={styles.viewField}>
-                    <Label>Name</Label>
-                    {isEditing ? (
-                      <Input
-                        value={formData.tdvsp_name}
-                        onChange={(_, d) => setFormData({ ...formData, tdvsp_name: d.value })}
-                      />
-                    ) : (
-                      <Text block size={400} weight="semibold">
-                        {viewingImpact.tdvsp_name}
-                      </Text>
-                    )}
-                  </div>
-                  <div className={styles.viewField}>
-                    <Label>Description</Label>
-                    {isEditing ? (
-                      <Textarea
-                        value={formData.tdvsp_description}
-                        onChange={(_, d) => setFormData({ ...formData, tdvsp_description: d.value })}
-                        rows={4}
-                      />
-                    ) : (
-                      <Text block size={400}>
-                        {viewingImpact.tdvsp_description || "--"}
-                      </Text>
-                    )}
-                  </div>
-                  <div className={styles.viewGrid}>
-                    <div className={styles.viewField}>
-                      <Label>Date</Label>
-                      {isEditing ? (
-                        <Input
-                          type="date"
-                          value={formData.tdvsp_date}
-                          onChange={(_, d) => setFormData({ ...formData, tdvsp_date: d.value })}
-                        />
-                      ) : (
-                        viewingImpact.tdvsp_date
-                          ? renderBadge(formatDate(viewingImpact.tdvsp_date), dateBadgeColors)
-                          : <Text block size={400}>--</Text>
-                      )}
-                    </div>
-                    <div className={styles.viewField}>
-                      <Label>Customer</Label>
-                      {isEditing ? (
-                        <Dropdown
-                          placeholder="Select account"
-                          value={accounts.find((a) => a.accountid === formData.customerAccountId)?.name ?? ""}
-                          onOptionSelect={(_, d) => setFormData({ ...formData, customerAccountId: d.optionValue ?? "" })}
-                        >
-                          {accounts.map((a) => (
-                            <Option key={a.accountid} value={a.accountid!}>{a.name}</Option>
-                          ))}
-                        </Dropdown>
-                      ) : (
-                        viewingImpact.tdvsp_Customer?.name
-                          ? renderBadge(viewingImpact.tdvsp_Customer.name, accountBadgeColors)
-                          : <Text block size={400}>--</Text>
-                      )}
-                    </div>
-                  </div>
-                </>
-              )}
-            </DialogContent>
-            <DialogActions>
-              {isEditing ? (
-                <>
-                  <Button appearance="secondary" disabled={saving} onClick={() => { setIsEditing(false); setEditingId(null); }}>Cancel</Button>
-                  <Button appearance="primary" onClick={handleSaveEdit} disabled={saving}>
-                    {saving ? <><Spinner size="tiny" /> Saving...</> : "Save"}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  appearance="primary"
-                  icon={<Edit24Regular />}
-                  onClick={() => viewingImpact && openEdit(viewingImpact)}
-                >
-                  Edit
-                </Button>
-              )}
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
 
       <ConfirmDeactivateDialog
         target={deactivateTarget}

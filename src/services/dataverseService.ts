@@ -98,7 +98,7 @@ export async function createCustomer(
     emailaddress1: string;
     telephone1: string;
     jobtitle: string;
-    "parentcustomerid_account@odata.bind"?: string;
+    "parentcustomerid_account@odata.bind"?: string | null;
   }
 ): Promise<Customer> {
   return apiRequest("/contacts", "POST", customer);
@@ -112,7 +112,7 @@ export async function updateCustomer(
     emailaddress1?: string;
     telephone1?: string;
     jobtitle?: string;
-    "parentcustomerid_account@odata.bind"?: string;
+    "parentcustomerid_account@odata.bind"?: string | null;
   }
 ): Promise<Customer> {
   return apiRequest(`/contacts(${id})`, "PATCH", customer);
@@ -136,7 +136,7 @@ export async function createActivity(
     tdvsp_name: string;
     tdvsp_description: string;
     tdvsp_date: string;
-    "tdvsp_Customer@odata.bind"?: string;
+    "tdvsp_Customer@odata.bind"?: string | null;
   }
 ): Promise<HighValueActivity> {
   return apiRequest("/tdvsp_hvas", "POST", activity);
@@ -148,7 +148,7 @@ export async function updateActivity(
     tdvsp_name?: string;
     tdvsp_description?: string;
     tdvsp_date?: string;
-    "tdvsp_Customer@odata.bind"?: string;
+    "tdvsp_Customer@odata.bind"?: string | null;
   }
 ): Promise<HighValueActivity> {
   return apiRequest(`/tdvsp_hvas(${id})`, "PATCH", activity);
@@ -175,7 +175,7 @@ export async function createActionItem(
     tdvsp_taskstatus?: number;
     tdvsp_priority?: number;
     tdvsp_tasktype?: number;
-    "tdvsp_Customer@odata.bind"?: string;
+    "tdvsp_Customer@odata.bind"?: string | null;
   }
 ): Promise<ActionItem> {
   return apiRequest("/tdvsp_actionitems", "POST", item);
@@ -186,11 +186,11 @@ export async function updateActionItem(
   item: {
     tdvsp_name?: string;
     tdvsp_date?: string;
-    tdvsp_description?: string;
+    tdvsp_description?: string | null;
     tdvsp_taskstatus?: number;
     tdvsp_priority?: number;
     tdvsp_tasktype?: number;
-    "tdvsp_Customer@odata.bind"?: string;
+    "tdvsp_Customer@odata.bind"?: string | null;
   }
 ): Promise<ActionItem> {
   return apiRequest(`/tdvsp_actionitems(${id})`, "PATCH", item);
@@ -214,7 +214,7 @@ export async function createImpact(
     tdvsp_name: string;
     tdvsp_date: string;
     tdvsp_description: string;
-    "tdvsp_Customer@odata.bind"?: string;
+    "tdvsp_Customer@odata.bind"?: string | null;
   }
 ): Promise<Impact> {
   return apiRequest("/tdvsp_impacts", "POST", impact);
@@ -225,8 +225,8 @@ export async function updateImpact(
   impact: {
     tdvsp_name?: string;
     tdvsp_date?: string;
-    tdvsp_description?: string;
-    "tdvsp_Customer@odata.bind"?: string;
+    tdvsp_description?: string | null;
+    "tdvsp_Customer@odata.bind"?: string | null;
   }
 ): Promise<Impact> {
   return apiRequest(`/tdvsp_impacts(${id})`, "PATCH", impact);
@@ -312,9 +312,9 @@ export async function createIdea(
     tdvsp_description?: string;
     tdvsp_category?: IdeaCategory;
     tdvsp_priority?: TaskPriority;
-    "tdvsp_Account@odata.bind"?: string;
-    "tdvsp_Contact@odata.bind"?: string;
-    "tdvsp_Project@odata.bind"?: string;
+    "tdvsp_Account@odata.bind"?: string | null;
+    "tdvsp_Contact@odata.bind"?: string | null;
+    "tdvsp_Project@odata.bind"?: string | null;
   }
 ): Promise<Idea> {
   return apiRequest("/tdvsp_ideas", "POST", idea);
@@ -324,12 +324,12 @@ export async function updateIdea(
   id: string,
   idea: {
     tdvsp_name?: string;
-    tdvsp_description?: string;
-    tdvsp_category?: IdeaCategory;
+    tdvsp_description?: string | null;
+    tdvsp_category?: IdeaCategory | null;
     tdvsp_priority?: TaskPriority | null;
-    "tdvsp_Account@odata.bind"?: string;
-    "tdvsp_Contact@odata.bind"?: string;
-    "tdvsp_Project@odata.bind"?: string;
+    "tdvsp_Account@odata.bind"?: string | null;
+    "tdvsp_Contact@odata.bind"?: string | null;
+    "tdvsp_Project@odata.bind"?: string | null;
   }
 ): Promise<Idea> {
   return apiRequest(`/tdvsp_ideas(${id})`, "PATCH", idea);
@@ -427,8 +427,8 @@ export async function createMeetingSummary(
     tdvsp_name: string;
     tdvsp_date?: string;
     tdvsp_summary?: string;
-    "tdvsp_Account@odata.bind"?: string;
-    "tdvsp_Project@odata.bind"?: string;
+    "tdvsp_Account@odata.bind"?: string | null;
+    "tdvsp_Project@odata.bind"?: string | null;
   }
 ): Promise<MeetingSummary> {
   return apiRequest("/tdvsp_meetingsummaries", "POST", summary);
@@ -438,10 +438,10 @@ export async function updateMeetingSummary(
   id: string,
   summary: {
     tdvsp_name?: string;
-    tdvsp_date?: string;
-    tdvsp_summary?: string;
-    "tdvsp_Account@odata.bind"?: string;
-    "tdvsp_Project@odata.bind"?: string;
+    tdvsp_date?: string | null;
+    tdvsp_summary?: string | null;
+    "tdvsp_Account@odata.bind"?: string | null;
+    "tdvsp_Project@odata.bind"?: string | null;
   }
 ): Promise<MeetingSummary> {
   return apiRequest(`/tdvsp_meetingsummaries(${id})`, "PATCH", summary);
@@ -464,7 +464,7 @@ export async function createProject(
   project: {
     tdvsp_name: string;
     tdvsp_description?: string;
-    "tdvsp_Account@odata.bind"?: string;
+    "tdvsp_Account@odata.bind"?: string | null;
   }
 ): Promise<Project> {
   return apiRequest("/tdvsp_projects", "POST", project);
@@ -474,8 +474,8 @@ export async function updateProject(
   id: string,
   project: {
     tdvsp_name?: string;
-    tdvsp_description?: string;
-    "tdvsp_Account@odata.bind"?: string;
+    tdvsp_description?: string | null;
+    "tdvsp_Account@odata.bind"?: string | null;
   }
 ): Promise<Project> {
   return apiRequest(`/tdvsp_projects(${id})`, "PATCH", project);
@@ -490,4 +490,49 @@ export async function getProjectsByAccount(accountId: string): Promise<Project[]
     `/tdvsp_projects?$select=tdvsp_projectid,tdvsp_name,tdvsp_description&$filter=_tdvsp_account_value eq ${accountId} and statecode eq 0&$orderby=tdvsp_name asc`
   );
   return result?.value ?? [];
+}
+
+// ─── Single records (for the side panel) ─────────────────────────────────────
+// Same columns as the lists, plus statecode so the panel can tell a deactivated record.
+
+export async function getAccount(id: string): Promise<Account> {
+  return apiRequest(
+    `/accounts(${id})?$select=accountid,name,_parentaccountid_value,statecode&$expand=parentaccountid($select=accountid,name)`
+  );
+}
+
+export async function getCustomer(id: string): Promise<Customer> {
+  return apiRequest(
+    `/contacts(${id})?$select=contactid,firstname,lastname,emailaddress1,telephone1,jobtitle,_parentcustomerid_value,statecode&$expand=parentcustomerid_account($select=accountid,name)`
+  );
+}
+
+export async function getActionItem(id: string): Promise<ActionItem> {
+  return apiRequest(
+    `/tdvsp_actionitems(${id})?$select=tdvsp_actionitemid,tdvsp_name,tdvsp_date,tdvsp_description,tdvsp_taskstatus,tdvsp_priority,tdvsp_tasktype,createdon,_tdvsp_customer_value,statecode&$expand=tdvsp_Customer($select=accountid,name)`
+  );
+}
+
+export async function getImpact(id: string): Promise<Impact> {
+  return apiRequest(
+    `/tdvsp_impacts(${id})?$select=tdvsp_impactid,tdvsp_name,tdvsp_date,tdvsp_description,_tdvsp_customer_value,statecode&$expand=tdvsp_Customer($select=accountid,name)`
+  );
+}
+
+export async function getIdea(id: string): Promise<Idea> {
+  return apiRequest(
+    `/tdvsp_ideas(${id})?$select=tdvsp_ideaid,tdvsp_name,tdvsp_description,tdvsp_category,tdvsp_priority,createdon,_tdvsp_account_value,_tdvsp_contact_value,_tdvsp_project_value,statecode&$expand=tdvsp_Account($select=accountid,name),tdvsp_Contact($select=contactid,firstname,lastname)`
+  );
+}
+
+export async function getMeetingSummary(id: string): Promise<MeetingSummary> {
+  return apiRequest(
+    `/tdvsp_meetingsummaries(${id})?$select=tdvsp_meetingsummaryid,tdvsp_name,tdvsp_date,tdvsp_summary,_tdvsp_account_value,_tdvsp_project_value,statecode&$expand=tdvsp_Account($select=accountid,name)`
+  );
+}
+
+export async function getProject(id: string): Promise<Project> {
+  return apiRequest(
+    `/tdvsp_projects(${id})?$select=tdvsp_projectid,tdvsp_name,tdvsp_description,_tdvsp_account_value,statecode&$expand=tdvsp_Account($select=accountid,name)`
+  );
 }
