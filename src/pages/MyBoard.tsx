@@ -554,7 +554,7 @@ export const MyBoard: React.FC = () => {
         "tdvsp_Customer@odata.bind"?: string;
       } = {
         tdvsp_name: newTask.tdvsp_name,
-        tdvsp_date: newTask.tdvsp_date || new Date().toISOString().split("T")[0],
+        tdvsp_date: newTask.tdvsp_date || new Date().toLocaleDateString("en-CA"),
         tdvsp_description: newTask.tdvsp_description || undefined,
         tdvsp_taskstatus: newTask.tdvsp_taskstatus ? Number(newTask.tdvsp_taskstatus) : undefined,
         tdvsp_priority: newTask.tdvsp_priority ? Number(newTask.tdvsp_priority) : undefined,
@@ -628,7 +628,7 @@ export const MyBoard: React.FC = () => {
       } = {
         tdvsp_name: newImpact.tdvsp_name,
         tdvsp_description: newImpact.tdvsp_description,
-        tdvsp_date: newImpact.tdvsp_date || new Date().toISOString().split("T")[0],
+        tdvsp_date: newImpact.tdvsp_date || new Date().toLocaleDateString("en-CA"),
       };
       if (newImpact.accountId) {
         payload["tdvsp_Customer@odata.bind"] = `/accounts(${newImpact.accountId})`;

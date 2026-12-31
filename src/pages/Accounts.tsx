@@ -487,7 +487,7 @@ export const Accounts: React.FC = () => {
     try {
       await createActionItem({
         tdvsp_name: newActionItem.tdvsp_name,
-        tdvsp_date: newActionItem.tdvsp_date || new Date().toISOString().split("T")[0],
+        tdvsp_date: newActionItem.tdvsp_date || new Date().toLocaleDateString("en-CA"),
         tdvsp_taskstatus: newActionItem.tdvsp_taskstatus ? Number(newActionItem.tdvsp_taskstatus) : undefined,
         tdvsp_priority: newActionItem.tdvsp_priority ? Number(newActionItem.tdvsp_priority) : undefined,
         tdvsp_tasktype: newActionItem.tdvsp_tasktype ? Number(newActionItem.tdvsp_tasktype) : undefined,
@@ -534,7 +534,7 @@ export const Accounts: React.FC = () => {
       await createImpact({
         tdvsp_name: newImpact.tdvsp_name,
         tdvsp_description: newImpact.tdvsp_description,
-        tdvsp_date: newImpact.tdvsp_date || new Date().toISOString().split("T")[0],
+        tdvsp_date: newImpact.tdvsp_date || new Date().toLocaleDateString("en-CA"),
         "tdvsp_Customer@odata.bind": `/accounts(${viewingAccount.accountid})`,
       });
       setAddImpactOpen(false);

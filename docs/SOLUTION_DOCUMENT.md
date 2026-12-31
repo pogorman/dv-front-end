@@ -579,7 +579,7 @@ The landing page (`/`). It shows insights computed in the browser from your acti
 The kanban-style workspace (`/board`) for day-to-day work. Records open, save, and deactivate here without leaving the page.
 
 **Layout (top to bottom):**
-1. **Quick Create Bar** — Pill buttons for task, personal, learning, idea, meeting, account, contact, project, and impact. Each opens a dialog on the board. The task, personal, and learning buttons pre-set the task type.
+1. **Quick Create Bar** — Pill buttons for task, personal, learning, idea, meeting, account, contact, project, and impact. Each opens a dialog on the board. The task, personal, and learning buttons pre-set the task type. Tasks and impacts saved without a date get today's date.
 2. **Parking Lot Bar** — Collapsible lime green (`#84cc16`) bar holding up to 5 bookmarked items. Click an action item or idea to open it on the board; a project opens on the Projects page. X removes an item. The collapsed state is remembered, and the bar expands by itself when you drag an item over it.
 3. **Three columns** that fill the remaining height, each with an item count:
 
@@ -609,7 +609,7 @@ Full CRUD management for customer accounts.
 
 **View Dialog:** Three-column layout showing all related records:
 - **Column 1:** Contacts, Tasks, Ideas — each with inline "Add" buttons
-- **Column 2:** Impacts, Meetings — each with inline "Add" buttons
+- **Column 2:** Impacts, Meetings — each with inline "Add" buttons (tasks and impacts saved without a date get today's date)
 - **Column 3:** Notes Timeline component
 
 **Forms:** Name (required), Parent Account (dropdown of existing accounts)
