@@ -19,7 +19,7 @@ import {
   InteractionStatus,
   InteractionRequiredAuthError,
 } from "@azure/msal-browser";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { HashRouter, Routes, Route } from "react-router-dom";
 
 import { msalConfig, loginRequest } from "./auth/msalConfig";
 import { setTokenProvider } from "./services/dataverseService";
@@ -174,7 +174,7 @@ const ThemedApp: React.FC = () => {
 
   return (
     <FluentProvider theme={theme}>
-      <BrowserRouter>
+      <HashRouter>
         <AuthenticatedTemplate>
           <TokenProviderSetup>
             <Routes>
@@ -197,7 +197,7 @@ const ThemedApp: React.FC = () => {
         <UnauthenticatedTemplate>
           <LoginPage />
         </UnauthenticatedTemplate>
-      </BrowserRouter>
+      </HashRouter>
     </FluentProvider>
   );
 };

@@ -315,7 +315,7 @@ export const CopilotChat: React.FC = () => {
     sendBoxButtonColor: tokens.colorBrandBackground,
     sendBoxButtonColorOnHover: tokens.colorBrandBackgroundHover,
     sendBoxBorderTop: `1px solid ${isDark ? "#404040" : "#e0e0e0"}`,
-    botAvatarImage: "/images/og_logo_white.png",
+    botAvatarImage: `${process.env.PUBLIC_URL}/images/og_logo_white.png`,
     userAvatarInitials: "You",
     hideUploadButton: true,
   };
@@ -344,7 +344,7 @@ export const CopilotChat: React.FC = () => {
     <div className={styles.chatPanel}>
       <div className={styles.chatHeader}>
         <div className={styles.headerTitle}>
-          <img src="/images/og_logo_white.png" alt="My Work" className={styles.headerImg} />
+          <img src={`${process.env.PUBLIC_URL}/images/og_logo_white.png`} alt="My Work" className={styles.headerImg} />
           <Text weight="semibold" style={{ color: "white" }}>
             My Work
           </Text>
