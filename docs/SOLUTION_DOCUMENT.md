@@ -42,7 +42,9 @@ The application is secured with Azure Active Directory (Azure AD) authentication
 - **Impact Tracking** — Log and track business impacts
 - **Meeting Documentation** — Record and retrieve meeting summaries by account
 - **Notes & Attachments** — Attach notes with file uploads to accounts, tasks, ideas, and projects
-- **Parking Lot** — Bookmark any dashboard record for quick access in a persistent sidebar panel
+- **Insights Dashboard** — KPI cards and charts computed from action items
+- **My Board** — Kanban-style board for working on action items, projects, and ideas in one place
+- **Parking Lot** — Bookmark up to 5 board items for quick access in a bar above the board columns
 - **AI Assistant** — Conversational Copilot Studio agent embedded in the app via SSO
 - **Dark/Light Theme** — User-selectable theme with system preference detection
 
@@ -114,6 +116,8 @@ The application is secured with Azure Active Directory (Azure AD) authentication
 | **Icons** | @fluentui/react-icons | 2.0.x | Fluent icon set |
 | **Authentication** | @azure/msal-browser + msal-react | 5.x | Azure AD / Entra ID integration |
 | **Routing** | react-router-dom (`HashRouter`) | 7.x | Client-side navigation |
+| **Charts** | recharts | 2.15.1 | Dashboard bar charts |
+| **Animation** | framer-motion | 11.18.2 | Card and tile entrance animations |
 | **AI Chat** | botframework-webchat | 4.18.x | Copilot Studio embedded chat |
 | **Build Tool** | react-scripts (CRA) | 5.0.1 | Build, dev server, test runner |
 | **Hosting** | Azure Static Web Apps (through `og-portal`) | — | Global CDN-backed static hosting |
@@ -290,9 +294,10 @@ User opens app
    │tdvsp_name    │               │subject       │──► tdvsp_actionitems
    │tdvsp_desc    │               │notetext      │──► tdvsp_ideas
    │tdvsp_category│               │filename      │──► tdvsp_projects
-   │              │               │documentbody  │
+   │tdvsp_priority│               │documentbody  │
    │ ◄── account  │               │isdocument    │
    │ ◄── contact  │               └──────────────┘
+   │ ◄── project  │
    └──────────────┘
 ```
 
@@ -304,9 +309,9 @@ User opens app
 | Contacts | `contacts` | `contactid` | `parentcustomerid` |
 | Action Items | `tdvsp_actionitems` | `tdvsp_actionitemid` | `tdvsp_Customer` |
 | Impacts | `tdvsp_impacts` | `tdvsp_impactid` | `tdvsp_Customer` |
-| Ideas | `tdvsp_ideas` | `tdvsp_ideaid` | `tdvsp_Account` + `tdvsp_Contact` |
+| Ideas | `tdvsp_ideas` | `tdvsp_ideaid` | `tdvsp_Account` (also `tdvsp_Contact` and `tdvsp_Project`) |
 | Projects | `tdvsp_projects` | `tdvsp_projectid` | `tdvsp_Account` |
-| Meeting Summaries | `tdvsp_meetingsummaries` | `tdvsp_meetingsummaryid` | `tdvsp_Account` |
+| Meeting Summaries | `tdvsp_meetingsummaries` | `tdvsp_meetingsummaryid` | `tdvsp_Account` (also `tdvsp_Project`) |
 | Notes / Attachments | `annotations` | `annotationid` | `objectid` (polymorphic) |
 
 ### Choice Fields
@@ -336,7 +341,7 @@ User opens app
 | 468510004 | Wrapping Up |
 | 468510005 | Complete |
 
-**Task Priority** (`tdvsp_priority`):
+**Priority** (`tdvsp_priority`, on action items and ideas):
 
 | Value | Label |
 |-------|-------|
@@ -383,7 +388,7 @@ The root component establishes the provider hierarchy:
 ```
 MsalProvider                    ← Azure AD context
   └─ ThemeProvider              ← Dark/light mode context
-       └─ FluentProvider        ← Fluent UI theme (Microsoft brand colors)
+       └─ FluentProvider        ← Fluent UI theme (custom blue brand ramp)
             └─ HashRouter       ← Client-side routing
                  ├─ AuthenticatedTemplate
                  │    └─ TokenProviderSetup   ← Dataverse token gating
@@ -393,7 +398,7 @@ MsalProvider                    ← Azure AD context
 ```
 
 **Key behaviors:**
-- Custom Microsoft brand color ramp (16 shades) generates both light and dark Fluent themes
+- A custom blue brand color ramp (`ogBrand`, 16 shades around `#4a9eff`) generates both light and dark Fluent themes
 - `TokenProviderSetup` blocks rendering until the token provider function is registered with `dataverseService`
 - Token acquisition uses silent refresh with popup fallback
 
@@ -402,16 +407,18 @@ MsalProvider                    ← Azure AD context
 The application shell provides the persistent layout for all authenticated pages.
 
 **Layout:**
-- **Sidebar** (left) — Collapsible (260px expanded / 56px collapsed), with brand logo, sectioned navigation, user info, and sign-out
-- **Top Bar** — Page title (dynamic from route) + dark/light theme toggle
+- **Sidebar** (left) — Collapsible (188px expanded / 48px collapsed), with brand logo, sectioned navigation, user info, and sign-out
+- **Top Bar** — Page icon and title (dynamic from route) + dark/light theme toggle
 - **Main Content** — `<Outlet />` renders the active route's page component
 - **Copilot Chat** — Floating button (bottom-right) rendered outside the main content flow
+- **Notifications** — `NotificationProvider` wraps the page area so any page can show a toast (top-right; success 3 seconds, error 5 seconds)
 
-**Navigation Sections & Icons:**
-1. **Dashboard** (top, standalone) — Home icon
-2. **Activity:** Tasks (CheckboxChecked), Personal (Home), Ideas (LightbulbFilament), Meetings (PeopleTeam)
-3. **Core:** Accounts (Building), Contacts (Person), Projects (Briefcase), Impacts (Flash)
-4. **About this site** (bottom) — Info icon
+**Navigation Sections & Icons** (all labels are lowercase):
+1. **insights:** dashboard (Home), my board (Grid)
+2. **activity:** tasks (CheckboxChecked), personal (Sparkle), ideas (LightbulbFilament), meetings (PeopleTeam)
+3. **core:** accounts (Building), contacts (Person), projects (Briefcase)
+4. **capture:** impacts (Flash)
+5. **about this site** (bottom, Info)
 
 **Features:**
 - Active route is highlighted with brand color background
@@ -431,17 +438,14 @@ Reusable notes component used by Accounts, Action Items, Ideas, and Projects.
 | Prop | Type | Example |
 |------|------|---------|
 | `entityId` | `string` | The GUID of the parent record |
-| `entityName` | `string` | Display name (shown when pinning) |
-| `entityType` | `NoteEntityType` | `"account"`, `"actionitem"`, `"idea"`, `"project"` |
 | `odataBindKey` | `string` | `"objectid_account@odata.bind"` |
 | `entitySetPath` | `string` | `"/accounts"` |
 
 **Features:**
 - Lists notes for the entity in reverse-chronological order (max 50)
 - Add notes with optional file attachments (stored as base64 in Dataverse `annotations`)
-- Pin/unpin notes to the Dashboard
 - Download attached files (base64 → Blob → download link)
-- Delete notes (also unpins if pinned)
+- Delete notes (permanent, not a deactivation)
 - Loading spinner and empty state
 
 ### 7.5 ThemeContext (`context/ThemeContext.tsx`)
@@ -464,13 +468,13 @@ Centralized API layer — all Dataverse Web API calls route through a single `ap
 async function apiRequest(endpoint: string, method: string = "GET", body?: unknown)
 ```
 
-- Acquires a fresh bearer token via the registered token provider on every call
+- Gets a bearer token from the registered token provider on every call; calls made at the same time share one token request
 - Sets standard OData headers (`OData-MaxVersion: 4.0`, `OData-Version: 4.0`)
 - POST/PATCH requests include `Prefer: return=representation` to get the created/updated record back
 - Returns parsed JSON for successful responses; `null` for 204 (No Content)
 - Throws descriptive errors with status code and response body
 
-**Exported functions (37 total):**
+**Exported functions:**
 
 | Category | Functions |
 |----------|-----------|
@@ -481,28 +485,42 @@ async function apiRequest(endpoint: string, method: string = "GET", body?: unkno
 | Ideas | `getIdeas`, `createIdea`, `updateIdea`, `deactivateIdea` |
 | Projects | `getProjects`, `createProject`, `updateProject`, `deactivateProject` |
 | Meeting Summaries | `getMeetingSummaries`, `createMeetingSummary`, `updateMeetingSummary`, `deactivateMeetingSummary` |
-| Annotations | `getAnnotations`, `createEntityAnnotation`, `deleteAnnotation`, `getAnnotationWithBody`, `getAnnotationsByIds` |
-| Related Records | `getContactsByAccount`, `getActivitiesByAccount`, `getActionItemsByAccount`, `getImpactsByAccount`, `getIdeasByAccount`, `getMeetingSummariesByAccount`, `getProjectsByAccount`, `getIdeasByContact` |
+| Annotations | `getAnnotations`, `createEntityAnnotation`, `deleteAnnotation`, `getAnnotationWithBody` |
+| Related Records | `getContactsByAccount`, `getActionItemsByAccount`, `getImpactsByAccount`, `getIdeasByAccount`, `getMeetingSummariesByAccount`, `getIdeasByContact` |
+| Setup | `setTokenProvider` |
+
+`getActionItems`, `getIdeas`, and `getProjects` take an optional `statecode` (0 for active, 1 for inactive), which My Board uses for its active/inactive toggles.
+
+The file also exports functions that no routed page uses: the High-Value Activities set (`getActivities`, `createActivity`, `updateActivity`, `deleteActivity`, `getActivitiesByAccount`, `getActivitiesByContact`), `getAccountAnnotations`, `createAnnotation`, `getAnnotationsByIds`, `getActionItemsByContact`, `getImpactsByContact`, and `getProjectsByAccount`.
 
 ### 7.7 Utility Functions
 
 **`utils/formatDate.ts`** — Formats ISO date strings to `M/D/YYYY` format.
 
-**`utils/pinnedNotes.ts`** — Manages pinned note references in `localStorage`:
-- `getPinnedNoteRefs()` — Retrieves all pinned note references (with migration from old schema)
-- `pinNote(annotationid, entityName, entityType)` — Adds a note to pinned list
-- `unpinNote(annotationid)` — Removes a note from pinned list
-- `isNotePinned(annotationid)` — Checks if a note is pinned
-- Storage key: `og-central-pinned-notes`
-
 **`utils/parkingLot.ts`** — Manages "parked" (bookmarked) item references in `localStorage`:
 - `ParkedItemRef { id, name, entityType, route }` — Reference to a parked record
 - `ParkedEntityType` — Union: `"actionitem" | "idea" | "account" | "contact" | "project" | "impact" | "summary"`
 - `getParkedItems()` — Retrieves all parked item references
-- `parkItem(ref)` — Adds an item to the parking lot (no duplicates)
+- `parkItem(ref)` — Adds an item to the parking lot (no duplicates, up to `MAX_PARKED_ITEMS`, which is 5)
 - `unparkItem(id)` — Removes an item from the parking lot
 - `isItemParked(id)` — Checks if an item is parked
+- `reorderParkedItems(fromIndex, toIndex)` — Moves an item within the parking lot
 - Storage key: `og-central-parking-lot`
+
+**`utils/tileColors.ts`** — Maps tile colors to priorities, and stores colors for tiles that have no priority field:
+
+| Color | Priority |
+|-------|----------|
+| Blue | Low |
+| Orange | Eh |
+| Red | High |
+| Dark red | Top priority |
+
+- `colorToPriority`, `priorityToColor`, `priorityToBackground` — Convert between the two for action items and ideas
+- `getTileColor`, `setTileColor`, `clearTileColor`, `getTileBackground` — Read and write visual-only colors for projects and parked items
+- Storage key: `og-tile-colors`
+
+The dots themselves come from `components/TileColorPicker.tsx` and appear when you hover over a tile.
 
 ### 7.8 Type Definitions (`types/index.ts`)
 
@@ -514,81 +532,103 @@ All TypeScript interfaces are centralized in a single file:
 | `Customer` | Contact records with account lookup |
 | `ActionItem` | Task records with status, priority, type, date, and account lookup |
 | `Impact` | Impact records with account lookup |
-| `Idea` | Idea records with category, account, and contact lookups |
+| `Idea` | Idea records with category, priority, and account, contact, and project lookups |
 | `Project` | Project records with account lookup |
-| `MeetingSummary` | Meeting summary records with account lookup |
+| `MeetingSummary` | Meeting summary records with account and project lookups |
 | `Annotation` | Notes with optional file attachment fields |
-| `NoteEntityType` | Union type: `"account" \| "project" \| "actionitem" \| "idea"` |
 | `IdeaCategory` | Numeric union type for idea category choices |
 | `TaskStatus` | Numeric union type for task status choices |
 | `TaskPriority` | Numeric union type for task priority choices |
-| `TaskType` | Numeric union type for task type choices (Personal, Work) |
+| `TaskType` | Numeric union type for task type choices (Personal, Work, Learning) |
 
 ---
 
 ## 8. Page Components
 
-All pages follow consistent patterns:
+The seven record pages (8.3 to 8.9) follow consistent patterns:
 - **Fluent UI makeStyles** for scoped styles
 - **useState/useEffect** for data loading
-- **Search/filter** via text input
+- **Search** via text input
+- **List and tile views** — a toolbar toggle switches between a sortable DataGrid and a grid of tiles; each page remembers its setting in localStorage (`og-<page>-view-mode`) and starts in list view
 - **Dialog-based CRUD** (New, View/inline Edit, Deactivate)
 - **Inline edit** in view dialogs — `isEditing` state toggles fields between read-only and editable; `openView` resets edit state to prevent leaking between records
 - **Save progress** — `saving` state disables buttons with spinner during save/update/deactivate, preventing double-submissions
-- **`?new=true` query parameter** to auto-open the create dialog
+- **`?new=true` query parameter** to auto-open the create dialog; Tasks, Ideas, and Projects also accept `?view=<id>` to open a record
+- **Deactivate** — the trash button acts immediately, without a confirmation step (only My Board asks first)
+- **Toast notifications** for success and errors
 - **Loading spinners** and **empty states** with icons
 
 ### 8.1 Dashboard (`pages/Dashboard.tsx`)
 
-The landing page providing an at-a-glance overview.
+The landing page (`/`). It shows insights computed in the browser from your active action items. It does not list individual records; that is what My Board is for.
 
-**Layout:** Two-column layout — `dashboardMain` (flex-grow) + `rightSidebar` (260px, collapsible). The right sidebar spans full height and contains a tabbed interface.
+**Layout (top to bottom):**
+1. **Quick Create Bar** — Pill buttons for work, personal, learning, idea, meeting, project, account, and contact. Each one navigates to the matching page with `?new=true`, which opens the create dialog there. The personal button only opens the Personal page, which has no create dialog.
+2. **KPI Cards** — Total items, completion rate, in progress, and high/top priority.
+3. **Status Breakdown** — SVG donut chart of action items by status, with the total in the center and a legend beside it.
+4. **Priority Distribution** — Horizontal bar chart by priority, with a combined high and top priority count below it.
+5. **Task Types** — Stacked proportional bar plus a horizontal bar chart for personal, work, and learning.
+6. **Items by Account** — Horizontal bar chart of the 8 accounts with the most action items. Items without an account are grouped as "Unassigned".
 
-**Main Column (top to bottom):**
-1. **Quick Create Bar** — Subtle surface background with border, monospace chip-style pill buttons in nav order: action item, idea, impact, account, contact, project, summary — create any record type without leaving the dashboard. Panel toggle button on the right. Save buttons disable with spinner during save.
-2. **Parking Lot Strip** — Full-width inline tile strip with lime green (`#84cc16`) left border and car icon. Up to 5 square tiles (160px wide) inline. Bookmarked items for quick access. Items can be parked from any dashboard list via car icon (filled when parked, outline when not). Clicking action items/ideas opens inline view dialog; other entity types navigate to list page. X dismisses. `parkingLot.ts` stores refs in localStorage with `MAX_PARKED_ITEMS = 5` cap.
-3. **Projects Strip** — Blue-accented (`#4a9eff`) inline tile strip with Briefcase icon (same layout as Parking Lot). All projects as 160px tiles with name and account. Click opens inline view/edit dialog with name, description, account fields and NotesTimeline.
-4. **Work Card** — Full-width tile grid with red (`#f87171`) accent and Briefcase icon showing all non-complete work action items. 3 tiles per row, 108px tall, wrapping naturally. Top priority items listed first, then the rest — single unified grid. Each tile shows name (2-line ellipsis clamp), date + account, and status badges ("Top Priority" or "Overdue"). Bookmark/deactivate icons in top-right corner. Click opens inline view dialog. Sorted by date ascending.
+**Charts and styling:** The bar charts use Recharts. Cards have a translucent glass style and a short staggered entrance animation (Framer Motion).
 
-**Right Sidebar (tabbed):**
-5. **TabList** — Fluent UI `TabList` at the top with two tabs: "ideas" (default) and "pinned notes".
-6. **Ideas Tab** — Scrollable vertical list of all ideas with name, category badge, account, plus park/deactivate actions. Clicking an idea opens the inline view/edit dialog on the dashboard.
-7. **Pinned Notes Tab** — Pinned notes with entity type label, 3-line preview, attachment indicator; click to expand in dialog; unpin from dialog. Uses `pinnedNotes.ts` for localStorage persistence.
+**Data loaded on mount:** Active action items only, up to the 100-record query limit. The figures cover those records.
 
-**Inline View Dialogs:** Clicking action items, ideas, or projects anywhere on the dashboard opens a 70vw view/edit dialog directly on the dashboard with NotesTimeline. Same inline edit pattern as entity pages (isEditing toggle, Edit/Save/Cancel buttons). No navigation away from dashboard.
+### 8.2 My Board (`pages/MyBoard.tsx`)
 
-**Save Progress:** All quick-create save buttons use the `saving` state pattern — disabled with `<Spinner size="tiny" /> Saving...` while in progress, preventing double-submissions.
+The kanban-style workspace (`/board`) for day-to-day work. Records open, save, and deactivate here without leaving the page.
 
-**Data loaded on mount:** Accounts, Contacts, Projects, Action Items, Ideas, Impacts, Meeting Summaries, Pinned Annotations, Parked Items (from localStorage)
+**Layout (top to bottom):**
+1. **Quick Create Bar** — Pill buttons for task, personal, learning, idea, meeting, account, contact, project, and impact. Each opens a dialog on the board. The task, personal, and learning buttons pre-set the task type.
+2. **Parking Lot Bar** — Collapsible lime green (`#84cc16`) bar holding up to 5 bookmarked items. Click an action item or idea to open it on the board; a project opens on the Projects page. X removes an item. The collapsed state is remembered, and the bar expands by itself when you drag an item over it.
+3. **Three columns** that fill the remaining height, each with an item count:
 
-### 8.2 Accounts (`pages/Accounts.tsx`)
+| Column | Shows | Order |
+|--------|-------|-------|
+| **Work** (double width) | Action items that are not complete. A w/p/l/a toggle switches between work, personal, learning, and all | Top priority first, then by date (oldest first) |
+| **Projects** | Projects with account | By name |
+| **Ideas** | Ideas with category and account | Newest first |
+
+**Working with tiles:**
+- **Open** — Click a tile for a 70vw view/edit dialog with NotesTimeline, using the same inline edit pattern as the record pages.
+- **Reorder** — Drag a tile within its column. The order is saved per column in localStorage (`og-dash-work-order`, `og-dash-personal-order`, `og-dash-learning-order`, `og-dash-all-order`, `og-dash-project-order`, `og-dash-idea-order`).
+- **Park** — Click the car icon, or drag the tile onto the Parking Lot bar.
+- **Color** — Hover to show the color dots. On action items and ideas they set the Dataverse priority; on projects and parked items they are visual only.
+- **Deactivate** — Click the trash icon and confirm. This also removes the item from the Parking Lot.
+- **Tooltips** — Hover over a work, project, or parked tile to see its details.
+
+**Active/inactive toggle:** Each column header has an A/I toggle that reloads the column with active or inactive records.
+
+**Data loaded on mount:** Accounts, contacts, impacts, meeting summaries, action items, projects, and ideas from Dataverse, and parked items from localStorage.
+
+### 8.3 Accounts (`pages/Accounts.tsx`)
 
 Full CRUD management for customer accounts.
 
-**Main View:** DataGrid with columns: Name (clickable), Parent Account, Actions (Edit, Deactivate)
+**Main View:** List columns: Account Name (clickable), Parent Account, Actions (Edit, Deactivate). Tiles show name and parent account.
 
 **View Dialog:** Three-column layout showing all related records:
-- **Column 1:** Contacts, Action Items, Ideas — each with inline "Add" buttons
-- **Column 2:** Impacts, Meeting Summaries — each with inline "Add" buttons
+- **Column 1:** Contacts, Tasks, Ideas — each with inline "Add" buttons
+- **Column 2:** Impacts, Meetings — each with inline "Add" buttons
 - **Column 3:** Notes Timeline component
 
 **Forms:** Name (required), Parent Account (dropdown of existing accounts)
 
-### 8.3 Contacts (`pages/Contacts.tsx`)
+### 8.4 Contacts (`pages/Contacts.tsx`)
 
 CRUD for contact records linked to accounts.
 
-**Main View:** DataGrid with columns: Name (clickable), Email, Phone, Job Title, Account, Actions
+**Main View:** List columns: Name (clickable), Email, Phone, Job Title, Account, Actions. Tiles show the same details.
 
 **View Dialog:** Contact details in a 2-column grid + Related Ideas section (full width below)
 
 **Forms:** First Name, Last Name (required), Email, Phone, Job Title, Account (dropdown)
 
-### 8.4 Action Items / Tasks (`pages/Tasks.tsx`)
+### 8.5 Action Items / Tasks (`pages/Tasks.tsx`)
 
 Task management with status tracking.
 
-**Main View:** Toolbar with Work/Personal/Learning/All filter (defaults to Work) and a list/tile view toggle (persisted to localStorage as `og-tasks-view-mode`, defaults to list). List view uses DataGrid with columns: Date, Name (clickable), Task Status, Priority, Type, Customer, Description, Created On, Actions. Tile view shows 220px cards with the same information.
+**Main View:** Toolbar with a Work/Personal/Learning/All filter (defaults to Work). List columns: Date, Name (clickable), Status, Priority, Type, Customer, Actions. Tiles show date, status, priority, and customer, and are tinted by priority; hover for the color dots that change it.
 
 **View Dialog:** Two-column layout — Details (name, description, date, status, priority, type, customer, created on) on the left, Notes Timeline on the right
 
@@ -598,57 +638,57 @@ Task management with status tracking.
 
 **Task Priority Options:** Low... but on deck for sure | Eh... Get to it when you can | Top priority... no kidding! | High... next in line after top priority...
 
-### 8.5 Ideas (`pages/Ideas.tsx`)
+### 8.6 Ideas (`pages/Ideas.tsx`)
 
 Idea pipeline with technology categorization.
 
-**Main View:** Responsive card grid (min 340px per card) showing name, description preview, category badge, account, and contact
+**Main View:** List columns: Name (clickable), Category, Account, Contact, Actions. Tiles show category, account, and contact, and are tinted by priority; hover for the color dots that change it.
 
 **View Dialog:** Two-column layout — Details on the left, Notes Timeline on the right
 
-**Forms:** Name (required), Category (9-option dropdown), Account (dropdown), Contact (dropdown), Description (textarea)
+**Forms:** Name (required), Description (textarea), Category (9-option dropdown), Priority (4-option dropdown), Account, Project, and Contact (dropdowns)
 
-### 8.6 Projects (`pages/Projects.tsx`)
+### 8.7 Projects (`pages/Projects.tsx`)
 
 Project tracking with notes.
 
-**Main View:** Responsive card grid showing name, description preview (2-line clamp), and account
+**Main View:** List columns: Name (clickable), Description, Account, Actions. Tiles show account and description; their color dots are visual only.
 
 **View Dialog:** Two-column layout — Details on the left, Notes Timeline on the right. Supports `?view=<id>` query parameter to auto-open a specific project's view dialog.
 
 **Forms:** Name (required), Account (dropdown), Description (textarea)
 
-### 8.7 Impacts (`pages/Impacts.tsx`)
+### 8.8 Impacts (`pages/Impacts.tsx`)
 
 Tracking business impacts.
 
-**Main View:** Responsive card grid with trophy icon, calendar date display, and account
+**Main View:** List columns: Date, Name (clickable), Description, Account, Actions. Tiles show date, account, and description.
 
 **View Dialog:** Simple detail view (no notes timeline)
 
 **Forms:** Name (required), Date (required), Account (dropdown), Description (textarea)
 
-### 8.8 Meeting Summaries (`pages/MeetingSummaries.tsx`)
+### 8.9 Meeting Summaries (`pages/MeetingSummaries.tsx`)
 
 Meeting documentation with extended text support.
 
-**Main View:** Responsive card grid with notebook icon, summary preview (150 chars), date, and account
+**Main View:** List columns: Date, Name (clickable), Account, Summary, Actions. Tiles show date, account, and summary.
 
-**View Dialog:** Two-column layout — Details on the left, Summary textarea on the right
+**View Dialog:** Details (name, date, account, project) with the summary below
 
-**Forms:** Name (required), Date, Account (dropdown), Summary (textarea, 5000 char max with live counter)
+**Forms:** Name (required), Date, Account and Project (dropdowns), Summary (textarea, 5000 characters max with a live counter)
 
 **Dialog width:** 700px (wider than standard to accommodate summary text)
 
-### 8.9 Personal (`pages/Personal.tsx`)
+### 8.10 Personal (`pages/Personal.tsx`)
 
 Dedicated page for personal action items (task type = Personal).
 
-**Main View:** Page header with Home icon and "personal" title, search box for filtering by name, and a list/tile view toggle (persisted to localStorage as `og-personal-view-mode`, defaults to tiles). List view uses DataGrid with cyan (`#22d3ee`) left border. Tile view shows the existing tile grid of non-complete personal action items.
+**Main View:** Page header with Sparkle icon and "personal" title, search box for filtering by name, and a list/tile view toggle (remembered as `og-personal-view-mode`, defaults to tiles). List columns: Date, Name (clickable), Status, Priority, Account, Actions. Tiles are tinted by priority, with the same color dots as Tasks. Completed items are hidden. New personal items are created from Tasks or My Board.
 
 **View Dialog:** Same inline edit pattern as Tasks — details on the left, Notes Timeline on the right.
 
-### 8.10 About (`pages/About.tsx`)
+### 8.11 About (`pages/About.tsx`)
 
 Static informational page about the application.
 
@@ -664,9 +704,9 @@ Static informational page about the application.
 Displayed to unauthenticated users.
 
 **Layout:** Centered card on blue gradient background with:
-- Shield icon
+- Checkmark-in-circle icon
 - "My Work" heading
-- "Sign in to access your dashboard" description
+- "Manage your accounts, activities, and tasks — all in one place." description
 - "Sign in with Microsoft" button → triggers `instance.loginRedirect(loginRequest)`
 
 ---
@@ -683,7 +723,7 @@ The app includes a floating AI chat widget (bottom-right corner) connected to a 
 ┌─────────────────────────────────────────────┐
 │ CopilotChat Component                        │
 │                                               │
-│  1. User clicks O'G logo button               │
+│  1. User clicks rocket button                 │
 │  2. Acquire SSO token (MSAL)                  │
 │  3. Exchange DL secret → conversation token   │
 │  4. Create Direct Line connection             │
@@ -734,7 +774,7 @@ The Web Chat adapts to the app's current theme:
 - Background, bubble colors, send box colors, and text colors all respond to dark/light mode
 - Bot avatar uses the O'G logo (`${process.env.PUBLIC_URL}/images/og_logo_white.png`)
 - User avatar shows "You" initials
-- Font matches the app (`Segoe UI`)
+- Font is `Segoe UI` (the rest of the app uses Inter)
 
 ---
 
@@ -821,7 +861,7 @@ Routes and response headers come from `og-portal`'s `staticwebapp.config.json`. 
 
 ### Fluent UI Theme
 
-Custom Microsoft brand color ramp with 16 shades (from `#020305` to `#E6F2FC`) used to generate both light and dark theme variants via `createLightTheme()` / `createDarkTheme()`.
+Custom blue brand color ramp (`ogBrand`) with 16 shades (from `#0a0c10` to `#f2fbff`, centered on `#4a9eff`) used to generate both light and dark theme variants via `createLightTheme()` / `createDarkTheme()`, with further overrides in `App.tsx`. The app font is Inter.
 
 ---
 
@@ -831,7 +871,7 @@ Custom Microsoft brand color ramp with 16 shades (from `#020305` to `#E6F2FC`) u
 
 1. Go to **https://www.ohgeesolutions.com/work/** in your browser
 2. Click **"Sign in with Microsoft"** and authenticate with your organizational account
-3. You will land on the **Dashboard** showing an overview of your data
+3. You will land on the **Dashboard** showing insights from your action items
 
 ### Navigation
 
@@ -839,22 +879,31 @@ The **sidebar** (left) organizes pages into sections:
 
 | Section | Pages |
 |---------|-------|
-| *(Top)* | Dashboard |
-| **Activity** | Tasks, Personal, Ideas, Meetings |
-| **Core** | Accounts, Contacts, Projects, Impacts |
-| *(Bottom)* | About this site |
+| **insights** | dashboard, my board |
+| **activity** | tasks, personal, ideas, meetings |
+| **core** | accounts, contacts, projects |
+| **capture** | impacts |
+| *(Bottom)* | about this site |
 
 - Click the **chevron** at the top of the sidebar to collapse/expand it
 - The current page is highlighted in blue
 
 ### Dashboard
 
-- **Quick Create Bar** — Subtle surface background with border, monospace chip-style pill buttons to create any record type without leaving the dashboard. Panel toggle button on the right. Save buttons show a spinner and disable while saving to prevent duplicates.
-- **Parking Lot Strip** — Full-width inline tile strip with lime green accent. Up to 5 bookmarked items as 160px tiles. Click action items/ideas to open inline view dialog; other types navigate.
-- **Projects Strip** — Blue-accented horizontal tile strip showing all projects as 160px tiles with name and account. Click to open inline view/edit dialog with notes.
-- **Work Card** — Full-width tile grid (3 per row) showing all non-complete work action items. Top priority first. Tiles show name, date, account, and status badges. Click opens inline view dialog.
-- **Quick Deactivate** — Every item on the dashboard (Work, Projects, Ideas) has a deactivate icon with an "Are you sure?" confirmation dialog. Deactivation sets `statecode` to 1 (Inactive) rather than deleting the record.
-- **Right Sidebar** — Collapsible panel with two tabs: **Ideas** (default, scrollable list with category badges and park/deactivate actions) and **Pinned Notes** (pinned annotations from any entity, click to expand)
+- **Quick Create Bar** — Click a button to go to the matching page with its create dialog open. The personal button opens the Personal page only.
+- **KPI Cards** — Total items, completion rate, in progress, and high/top priority
+- **Charts** — Action items by status, priority, task type, and account
+
+### My Board
+
+- **Quick Create Bar** — Create any record in a dialog without leaving the board
+- **Parking Lot** — Keep up to 5 items handy in the bar above the columns. Click a tile's **car icon** or drag it onto the bar; click **X** to remove it. Click the bar's header to collapse or expand it.
+- **Work Column** — Switch between work, personal, learning, and all with the **w/p/l/a** toggle. Completed items are hidden.
+- **Projects and Ideas Columns** — Click a tile to view or edit it, with its notes
+- **Reorder** — Drag a tile up or down within its column
+- **Priority Colors** — Hover over a tile and click a dot. On action items and ideas this changes the priority.
+- **Active/Inactive** — Use the **A/I** toggle in a column header to see deactivated records
+- **Deactivate** — Click a tile's **trash icon** and confirm
 
 ### Working with Records
 
@@ -862,10 +911,10 @@ The **sidebar** (left) organizes pages into sections:
 1. Navigate to the relevant page (e.g., Action Items)
 2. Click the **"New"** button in the top-right
 3. Fill in the form fields and click **Save**
-4. Alternatively, use the Quick Create bar on the Dashboard
+4. Alternatively, use the Quick Create bar on the Dashboard or My Board
 
 **Viewing a record:**
-- Click the **name** of any record (shown as a blue link) to open its view dialog
+- Click the **name** of any record in list view, or its tile in tile view, to open its view dialog
 - View dialogs show all details plus related records (where applicable)
 
 **Editing a record:**
@@ -873,9 +922,10 @@ The **sidebar** (left) organizes pages into sections:
 - Modify the fields and click **Save** — button disables with a spinner while saving
 - Click **Cancel** to discard changes and return to view mode
 
-**Deleting a record:**
-- Click the **trash icon** in the grid/card actions
-- Confirm the deletion in the dialog
+**Deactivating a record:**
+- Click the **trash icon** in the list view, or **Deactivate** in the view dialog on the Personal page. This takes effect immediately.
+- My Board tiles also have a trash icon, and ask you to confirm
+- Deactivated records are hidden, not deleted. To see inactive action items, projects, and ideas, use the **A/I** toggle on My Board.
 
 ### Notes & Attachments
 
@@ -884,8 +934,8 @@ Notes are available on **Accounts**, **Action Items**, **Ideas**, and **Projects
 - Open a record's view dialog to see its **Notes Timeline** (right column)
 - Type a note and click **Add Note**
 - Click **Attach** to add a file (stored as base64 in Dataverse)
-- Click the **pin icon** on a note to pin it to the Dashboard
-- Click the **download icon** on an attached file to download it
+- Click an **attached file** to download it
+- Click the **X** on a note to delete it permanently
 
 ### Theme Toggle
 
@@ -894,7 +944,7 @@ Notes are available on **Accounts**, **Action Items**, **Ideas**, and **Projects
 
 ### Copilot Assistant
 
-- Click the **O'G logo button** (bottom-right corner) to open the AI chat
+- Click the **rocket button** (bottom-right corner) to open the AI chat
 - The assistant connects via SSO — no additional sign-in needed
 - Close the panel and reopen it to continue the same conversation
 - Click the **reset button** (circular arrow icon) in the chat header to clear the conversation and start fresh
@@ -932,18 +982,20 @@ src/
 ├── components/         # Shared components
 │   ├── AppShell.tsx    # Layout shell (sidebar + top bar + main content)
 │   ├── CopilotChat.tsx # Floating Copilot Studio chat widget
-│   └── NotesTimeline.tsx # Reusable notes with attachments + pinning
+│   ├── NotesTimeline.tsx # Reusable notes with attachments
+│   └── TileColorPicker.tsx # Priority/color dots on tiles
 ├── context/            # React context providers
+│   ├── NotificationContext.tsx # Toast notifications
 │   └── ThemeContext.tsx # Dark/light mode state and persistence
-├── pages/              # Route-level page components (one per entity + About)
+├── pages/              # Route-level page components (Dashboard, My Board, one per entity, About)
 ├── services/           # API layer
 │   └── dataverseService.ts # All Dataverse Web API calls
 ├── types/              # TypeScript interfaces and type definitions
 │   └── index.ts        # All entity interfaces + choice field types
 ├── utils/              # Utility functions
 │   ├── formatDate.ts   # Date formatting helper
-│   ├── pinnedNotes.ts  # Pinned notes localStorage management
-│   └── parkingLot.ts   # Parking lot (bookmarks) localStorage management
+│   ├── parkingLot.ts   # Parking lot (bookmarks) localStorage management
+│   └── tileColors.ts   # Tile color/priority mapping and storage
 ├── App.tsx             # Root component (providers + routing)
 └── index.tsx           # React DOM entry point
 ```
@@ -991,10 +1043,12 @@ npm test      # Run test suite
 | `@fluentui/react-components` | Fluent UI v9 component library |
 | `@fluentui/react-icons` | Fluent UI icon set |
 | `botframework-webchat` | Bot Framework Web Chat for Copilot integration |
+| `framer-motion` | Entrance animations for dashboard cards and board tiles |
 | `react` | UI framework |
 | `react-dom` | React DOM renderer |
 | `react-router-dom` | Client-side routing |
 | `react-scripts` | Create React App build tooling |
+| `recharts` | Dashboard bar charts |
 | `typescript` | TypeScript compiler |
 
 ### B. Browser Support

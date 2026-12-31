@@ -192,4 +192,4 @@ That's the Dataverse publisher prefix for custom tables in this environment. All
 - **100-record cap** -- no pagination for large datasets
 - **Session storage tokens** -- cleared on tab close; re-auth required in new tabs
 - **Direct Line secret in bundle** -- compiled into JavaScript at build time; exchanged for a conversation token before use
-- **localStorage features** -- parking lot, view preferences, column ordering, and pinned notes are per-browser, not synced across devices
+- **localStorage features** -- parking lot, view preferences, and column ordering are per-browser, not synced across devices

@@ -8,6 +8,7 @@ Internal business management tool built as a React SPA that interfaces with Micr
 - **Fluent UI v9** (@fluentui/react-components)
 - **MSAL** (@azure/msal-react) for Azure AD authentication
 - **React Router v7** for navigation
+- **Recharts** for dashboard charts and **Framer Motion** for entrance animations
 - **Dataverse Web API** (v9.2) for backend data
 - **Copilot Studio** agent via Bot Framework Web Chat
 - **Azure Static Web Apps** for hosting, through `og-portal`
@@ -37,14 +38,16 @@ npm test      # Run tests
 
 ## Features
 
-- **Dashboard** — Quick create bar (nav order), then stacked inline tile strips (parking lot, ideas, personal), then full-width work tile grid (4 per row, 108px tiles, top priority first). Clicking any action item or idea opens an inline view/edit dialog with notes timeline — no navigation away. All sorted by date (past/closest first). Collapsible right sidebar with pinned notes
-- **Full CRUD** for Accounts, Contacts, Action Items, Projects, Ideas, Impacts, and Meeting Summaries — all displayed as sortable DataGrid tables with accent-colored left borders, page header icons, and colored badge pills for choice fields
+- **Dashboard** (`/`) — Insights computed from your action items: four KPI cards (total, completion rate, in progress, high/top priority) and four charts (status, priority, task type, items by account), with a quick create bar that opens the matching page
+- **My Board** (`/board`) — Kanban-style workspace with three columns (Work, Projects, Ideas) under a collapsible Parking Lot bar. The Work column switches between work, personal, learning, and all. Drag to reorder or park, switch any column between active and inactive records, and view, edit, or create records without leaving the page
+- **Full CRUD** for Accounts, Contacts, Action Items, Projects, Ideas, Impacts, and Meeting Summaries — each page has a sortable list view and a tile view, and remembers which one you used
 - **Inline Edit** — View dialogs toggle between read-only and editable mode; edit state resets cleanly between records
 - **Save Progress** — All save/update/deactivate operations show spinner and disable buttons to prevent double-submissions
-- **Parking Lot** — Bookmark any dashboard item for quick access in a lime green inline tile strip (localStorage, max 5)
-- **Soft Delete** — All entities use deactivation (statecode=1) instead of hard deletion; trash icon on dashboard items shows "Are you sure?" confirmation dialog
+- **Parking Lot** — Bookmark up to 5 board items for quick access in a lime green bar above the columns (localStorage)
+- **Priority Colors** — Colored dots on task and idea tiles set the priority in Dataverse; on projects and parked items they are a visual label only (localStorage)
+- **Soft Delete** — Records are deactivated (statecode=1) instead of deleted. My Board asks "Are you sure?" first; the other pages deactivate straight away. Notes are the exception and are permanently deleted
 - **Account View** with 3-column related records layout (contacts, tasks, ideas, impacts, summaries, notes)
-- **Notes & Attachments** on Accounts, Action Items, Ideas, and Projects with file upload and pinning to dashboard
+- **Notes & Attachments** on Accounts, Action Items, Ideas, and Projects with file upload and download
 - **Copilot Chat** — floating rocket icon (bottom-right) opens AI assistant connected to Copilot Studio via SSO
 - **Dark/Light Theme** toggle with system preference detection and localStorage persistence
 - **Collapsible Sidebar** navigation organized into sections with Fluent UI icons (all labels lowercase)
@@ -56,12 +59,12 @@ npm test      # Run tests
 ```
 src/
 ├── auth/           # MSAL configuration
-├── components/     # AppShell, CopilotChat, NotesTimeline
-├── context/        # ThemeContext (dark/light mode)
-├── pages/          # Route pages (Dashboard, Accounts, Contacts, etc.)
+├── components/     # AppShell, CopilotChat, NotesTimeline, TileColorPicker
+├── context/        # ThemeContext (dark/light mode), NotificationContext (toasts)
+├── pages/          # Route pages (Dashboard, MyBoard, Accounts, etc.)
 ├── services/       # dataverseService.ts (Dataverse Web API layer)
 ├── types/          # TypeScript interfaces
-└── utils/          # formatDate, pinnedNotes, parkingLot helpers
+└── utils/          # formatDate, parkingLot, tileColors helpers
 ```
 
 ## Deployment

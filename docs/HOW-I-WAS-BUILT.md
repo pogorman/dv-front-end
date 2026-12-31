@@ -241,7 +241,7 @@ These emerged through building, not from a design doc:
 
 3. **Inline edit is simpler than separate forms.** One dialog with an `isEditing` toggle is less code and better UX than separate view/edit modes. But you have to reset `isEditing` and `editingId` when the dialog closes, or edit state leaks between records.
 
-4. **localStorage features (parking lot, pinned notes) are per-browser.** This is fine for a single-user tool but wouldn't scale to multi-device. If needed, these could be moved to Dataverse user settings.
+4. **localStorage features (parking lot, column order) are per-browser.** This is fine for a single-user tool but wouldn't scale to multi-device. If needed, these could be moved to Dataverse user settings.
 
 5. **Direct Line secrets in SPAs are inherently visible.** The secret is in the JavaScript bundle. Exchanging it immediately for a conversation token limits the exposure, but it's not truly secret. Acceptable for an internal tool.
 

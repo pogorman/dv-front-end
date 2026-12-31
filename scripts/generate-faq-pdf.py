@@ -523,8 +523,8 @@ def build_pdf():
         bold_lead="Direct Line secret in bundle"
     )
     pdf.bullet(
-        "-- parking lot, view preferences, column ordering, and pinned notes are per-browser, not "
-        "synced across devices",
+        "-- parking lot, view preferences, and column ordering are per-browser, not synced across "
+        "devices",
         bold_lead="localStorage features"
     )
 

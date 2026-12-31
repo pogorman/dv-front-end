@@ -870,7 +870,7 @@ def build_pdf():
         4,
         "This is fine for a single-user tool but wouldn't scale to multi-device. If needed, these "
         "could be moved to Dataverse user settings.",
-        bold_lead="localStorage features (parking lot, pinned notes) are per-browser."
+        bold_lead="localStorage features (parking lot, column order) are per-browser."
     )
     pdf.numbered_item(
         5,

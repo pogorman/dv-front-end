@@ -593,7 +593,7 @@ def build_pdf():
         [
             ["AppShell", "components/AppShell.tsx", "Sidebar nav + top bar + main content area"],
             ["CopilotChat", "components/CopilotChat.tsx", "Floating AI chat widget (Copilot Studio)"],
-            ["NotesTimeline", "components/NotesTimeline.tsx", "Reusable notes with attachments + pinning"],
+            ["NotesTimeline", "components/NotesTimeline.tsx", "Reusable notes with attachments"],
             ["TileColorPicker", "components/TileColorPicker.tsx", "Priority/color dot overlay for tiles"],
             ["ThemeContext", "context/ThemeContext.tsx", "Dark/light mode state + localStorage persistence"],
             ["dataverseService", "services/dataverseService.ts", "Centralized API layer (37 exported functions)"],
