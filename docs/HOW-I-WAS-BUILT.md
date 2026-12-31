@@ -245,6 +245,13 @@ In December 2026 a newer Claude model was asked to look at the whole app before 
   - The one-letter toggles (w p l a, and A I) and the car and trash icons. Labelled controls replaced them: a Task type filter, a "Show deactivated" switch, and Park and Deactivate in each card's menu.
   - The tile color dots. They did two jobs that looked the same: on tasks and ideas they set the real priority, and on projects and parked items they only stored a color in the browser. Priority is now changed through its pill.
   - Glass styling and entrance animations, as part of calming the look.
+- **Found in the browser, after the tests passed:**
+  - Muted text was too faint to read: about 2.3:1 contrast in dark mode and 3.9:1 in light. Secondary and muted text now meet 4.5:1 on every background they sit on.
+  - The Insights bars did not draw until something else re-rendered the page. Their animation is switched off.
+  - Six board columns did not fit a laptop screen without scrolling sideways. The columns now narrow to fit.
+  - The Add task box on the board closed after every task. It was disabled while the task saved, and a disabled box loses focus. It is now read-only while saving, so it stays ready for the next task.
+  - The Notes heading showed twice in the side panel.
+  - Deactivating a record from a list row left it in the parking lot. Every way of deactivating a record now unparks it.
 
 ---
 
@@ -308,3 +315,5 @@ These emerged through building, not from a design doc:
 12. **Define names and colors in one place.** Status, priority, and type labels and colors were copied into each page, and the copies drifted. One page said "Eh" where another said "Medium", one said "Recognized" where another said "Pondering", and the chart used its own order. They now live in `src/utils/taskMeta.ts`, and a page that needs one imports it.
 
 13. **Check a suspected bug against the live API before fixing it.** Reading the code suggested that `/tdvsp_Projects(...)` in a lookup binding was wrong, and that a lookup could be cleared by sending `null`. Both were guesses until they were tested. A short script created throwaway records, made each call against Dataverse, and deleted the records afterwards. The capital-P path returned a 400 ("Resource not found for the segment 'tdvsp_Projects'"), the lowercase path returned a 201, and a `null` binding cleared the lookup. The fix was then a one-word change, and the "None" choice in the side panel was known to work.
+
+14. **Passing tests are not a look at the app.** About fifty component tests passed against a simulated browser before the redesign was opened in a real one. The first real look still found six problems, and those tests could not have caught most of them: text too faint to read, bars that did not draw, columns that did not fit the screen, a box that lost focus. The app was then walked through in light and dark mode, at desktop and phone width, with throwaway records that were deleted afterwards. Both kinds of check are needed, because they catch different things.

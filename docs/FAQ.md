@@ -292,3 +292,5 @@ That's the Dataverse publisher prefix for custom tables in this environment. All
 - **No restore in the app** -- a deactivated record can only be reactivated in Dataverse
 - **No undo history** -- a field in the side panel saves as soon as you leave it; Esc only undoes what you are still typing
 - **Search reads the first 100 of each kind** -- the Search or create box looks through the same capped lists as the pages
+- **Small screens** -- the sidebar does not close by itself on a phone; close it with the arrow at its top and the pages fit
+- **Parked records are not checked** -- if a parked record is later deleted in Dataverse, its tile stays in the parking lot until you remove it with the X

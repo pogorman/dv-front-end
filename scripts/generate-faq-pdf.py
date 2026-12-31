@@ -757,6 +757,16 @@ def build_pdf():
         "-- the Search or create box looks through the same capped lists as the pages",
         bold_lead="Search reads the first 100 of each kind"
     )
+    pdf.bullet(
+        "-- the sidebar does not close by itself on a phone; close it with the arrow at its "
+        "top and the pages fit",
+        bold_lead="Small screens"
+    )
+    pdf.bullet(
+        "-- if a parked record is later deleted in Dataverse, its tile stays in the parking "
+        "lot until you remove it with the X",
+        bold_lead="Parked records are not checked"
+    )
 
     # ====================================================================
     # OUTPUT

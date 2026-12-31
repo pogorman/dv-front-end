@@ -917,6 +917,20 @@ def build_pdf():
                 "pill.",
                 "Glass styling and entrance animations, as part of calming the look.",
             ]),
+            ("Found in the browser, after the tests passed:", [
+                "Muted text was too faint to read: about 2.3:1 contrast in dark mode and 3.9:1 in "
+                "light. Secondary and muted text now meet 4.5:1 on every background they sit on.",
+                "The Insights bars did not draw until something else re-rendered the page. Their "
+                "animation is switched off.",
+                "Six board columns did not fit a laptop screen without scrolling sideways. The "
+                "columns now narrow to fit.",
+                "The Add task box on the board closed after every task. It was disabled while the "
+                "task saved, and a disabled box loses focus. It is now read-only while saving, so it "
+                "stays ready for the next task.",
+                "The Notes heading showed twice in the side panel.",
+                "Deactivating a record from a list row left it in the parking lot. Every way of "
+                "deactivating a record now unparks it.",
+            ]),
         ],
     )
 
@@ -1104,6 +1118,17 @@ def build_pdf():
         "returned a 201, and a null binding cleared the lookup. The fix was then a one-word "
         'change, and the "None" choice in the side panel was known to work.',
         bold_lead="Check a suspected bug against the live API before fixing it."
+    )
+    pdf.numbered_item(
+        14,
+        "About fifty component tests passed against a simulated browser before the redesign "
+        "was opened in a real one. The first real look still found six problems, and those "
+        "tests could not have caught most of them: text too faint to read, bars that did not "
+        "draw, columns that did not fit the screen, a box that lost focus. The app was then "
+        "walked through in light and dark mode, at desktop and phone width, with throwaway "
+        "records that were deleted afterwards. Both kinds of check are needed, because they "
+        "catch different things.",
+        bold_lead="Passing tests are not a look at the app."
     )
 
     # ====================================================================

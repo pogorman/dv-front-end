@@ -1220,6 +1220,9 @@ npm test      # Run test suite
 - **Browser-only settings** — The parking lot, view modes, and task type filters are kept in `localStorage`, so they do not follow the user to another browser
 - **No restore in the app** — A deactivated record can only be reactivated in Dataverse
 - **No undo history** — A field in the side panel saves as soon as you leave it; Esc only undoes what is still being typed
+- **Small screens** — The sidebar does not collapse by itself on a narrow screen; once collapsed, the pages and the side panel fit a phone
+- **Parked records are not checked** — A parked record that is later deleted in Dataverse keeps its tile until it is removed with the X
+- **Note text is shown as stored** — `NotesTimeline` renders the HTML held in the note without sanitizing it
 
 ### D. Glossary
 

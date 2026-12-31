@@ -97,7 +97,8 @@ bruno/              # Bruno API collection (Dataverse Web API requests)
 ## Commands
 
 ```bash
-npm start     # Dev server at localhost:3000/work/ (PORT=3000 set in .env)
+npm start     # Dev server at localhost:3000/work/. Sign-in is only registered for port 3000;
+              # .env is not in git, so if yours sets another PORT, run: PORT=3000 npm start
 npm run build # Production build
 npm test      # Run tests
 ```
@@ -248,6 +249,38 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 4. Creates Web Chat store with middleware that handles `signin/tokenExchange` invoke activities (SSO)
 5. Sends `startConversation` event once connected to trigger bot greeting
 6. Renders Bot Framework Web Chat with Direct Line connection and SSO store
+
+## Where Things Stand
+
+As of 31 December 2026:
+
+- **Live.** The redesign (Home with Today and Insights, the status board, the side panel, Ctrl+K, the calmer look) and the bug fixes that went before it are deployed at the live URL. Phase 16 in [docs/HOW-I-WAS-BUILT.md](docs/HOW-I-WAS-BUILT.md) has the full account.
+- **Data.** The seeded demo records were deleted from Dataverse on purpose, so the app opens on its empty first-run state. One portal contact remains in `contacts`.
+- **No committed tests.** The redesign was checked with throwaway component tests and a walk through the running app. Neither is in the repo; setting up tests is part of suggestion 9 below.
+
+### Not done yet
+
+Four suggestions from the December 2026 review were left for a later round:
+
+- **6. Chat.** The Direct Line secret is compiled into the bundle, and the chat code is about half of the download even when the chat is never opened. Exchange the secret on a server and load the chat only when the rocket is clicked.
+- **7. Data.** Every page refetches behind a spinner, lists and search stop at 100 records, and a deactivated record can't be restored in the app.
+- **8. Keyboard and small screens.** The sidebar does not collapse by itself on a phone. With it collapsed, Home, My Board and the side panel were checked at 390px wide and work.
+- **9. Foundation.** Create React App is retired (move to Vite), there are no tests, and the deploy is a manual copy into `og-portal`.
+
+Smaller things noticed and left alone:
+
+- `NotesTimeline.tsx` renders note text with `dangerouslySetInnerHTML` and does not sanitize it.
+- The sign-in page (`Login.tsx`) has a hard-coded dark background, so in light mode it is a white card on black.
+- Button wording differs: "Add Account" and "Add Contact" on those two pages, "New ..." everywhere else.
+- A parked record that no longer exists keeps its tile. Opening it shows "couldn't be opened"; the X removes it.
+- `src/pages/Activities.tsx` and `src/pages/Customers.tsx` are not routed, and `public/images/banner-bg.png` is not referenced.
+
+### Checking a change locally
+
+- Sign-in works only on `http://localhost:3000/work/`, the registered redirect URI. See Commands above if your `.env` sets another port.
+- Drag-and-drop on the board is native HTML5. Browser automation that simulates a mouse drag may not trigger it; dispatching `dragstart`, `dragover` and `drop` events from page script does.
+- To see a phone layout without resizing the window, load `/work/#/` in a 390px-wide iframe inside a signed-in tab.
+- Test records created for a check should be named so they are easy to find (for example with a `ZZ TEST` prefix) and deleted afterwards.
 
 ## Git Workflow
 
