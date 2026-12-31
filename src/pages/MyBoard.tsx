@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Input,
@@ -331,6 +331,7 @@ export const MyBoard: React.FC = () => {
   const [overColumn, setOverColumn] = useState<TaskStatus | null>(null);
   const [isOverParking, setIsOverParking] = useState(false);
   const [addingTo, setAddingTo] = useState<TaskStatus | null>(null);
+  const isAdding = useRef(false);
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
@@ -408,7 +409,9 @@ export const MyBoard: React.FC = () => {
 
   const addTask = async (status: TaskStatus) => {
     const name = newName.trim();
-    if (!name || saving) return;
+    // The ref stops a second create if Enter and leaving the box land in the same moment
+    if (!name || isAdding.current) return;
+    isAdding.current = true;
     setSaving(true);
     try {
       const created = await createActionItem({
@@ -425,6 +428,7 @@ export const MyBoard: React.FC = () => {
       console.error("Failed to add task:", err);
       notify("Couldn't add the task", "Nothing was saved. Try again.", "error");
     } finally {
+      isAdding.current = false;
       setSaving(false);
     }
   };
@@ -654,7 +658,9 @@ export const MyBoard: React.FC = () => {
                       placeholder="Task name, then Enter"
                       aria-label={`New task in ${statusShortLabels[status]}`}
                       value={newName}
-                      disabled={saving}
+                      // Read-only, not disabled, while saving: a disabled box loses focus, and the
+                      // box should stay ready for the next task
+                      readOnly={saving}
                       onChange={(_, d) => setNewName(d.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") addTask(status);
