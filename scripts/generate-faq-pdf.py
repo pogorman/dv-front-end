@@ -27,7 +27,7 @@ def sanitize_text(text):
     )
 
 
-# -- Color palette (boom! brand) ---------------------------------------------
+# -- Color palette (My Work brand) ---------------------------------------------
 BRAND   = (74, 158, 255)
 NAVY    = (10, 14, 24)
 ACCENT  = (74, 158, 255)
@@ -56,7 +56,7 @@ class FaqPDF(FPDF):
             return
         self.set_font("Helvetica", "I", 8)
         self.set_text_color(*LIGHT)
-        self.cell(0, 6, sanitize_text("boom! -- Frequently Asked Questions"), align="L")
+        self.cell(0, 6, sanitize_text("My Work -- Frequently Asked Questions"), align="L")
         self.cell(0, 6, f"Page {self.page_no()}", align="R", new_x="LMARGIN", new_y="NEXT")
         self.set_draw_color(*DIVIDER)
         self.line(self.l_margin, self.get_y(), self.w - self.r_margin, self.get_y())
@@ -167,7 +167,7 @@ def build_pdf():
     pdf.set_y(30)
     pdf.set_font("Helvetica", "B", 36)
     pdf.set_text_color(*WHITE)
-    pdf.cell(0, 16, "boom!", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 16, "My Work", align="C", new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_font("Helvetica", "", 16)
     pdf.set_text_color(*BRAND)
@@ -188,7 +188,7 @@ def build_pdf():
     pdf.set_font("Helvetica", "", 10)
     pdf.set_text_color(*MED)
     pdf.multi_cell(0, 6.5, sanitize_text(
-        "Common questions about boom! -- setup, authentication, data, "
+        "Common questions about My Work -- setup, authentication, data, "
         "dashboard features, Copilot chat, theming, and development."
     ), align="C")
 
@@ -198,22 +198,22 @@ def build_pdf():
     pdf.add_page()
     pdf.section_title("General")
 
-    pdf.question("What is boom!?")
+    pdf.question("What is My Work?")
     pdf.answer(
-        "boom! is an internal business management tool built as a React SPA. It provides a "
+        "My Work is an internal business management tool built as a React SPA. It provides a "
         "unified interface for managing customer accounts, contacts, action items, projects, "
         "ideas, impacts, and meeting summaries -- all backed by Microsoft Dataverse."
     )
 
-    pdf.question("Who is boom! for?")
+    pdf.question("Who is My Work for?")
     pdf.answer(
-        "boom! is built for a Microsoft technical seller who needs to track customer "
+        "My Work is built for a Microsoft technical seller who needs to track customer "
         "relationships, action items, and ideas in a single place. It also serves as a "
         "reference architecture and sales demo for enterprise customers evaluating "
         "React + Dataverse + Copilot Studio."
     )
 
-    pdf.question("Where is boom! hosted?")
+    pdf.question("Where is My Work hosted?")
     pdf.answer(
         "At https://www.ohgeesolutions.com/work/. It is one part of the og-portal site, which runs on "
         "Azure Static Web Apps with global CDN distribution and automatic SSL."
@@ -226,7 +226,7 @@ def build_pdf():
 
     pdf.question("How do I sign in?")
     pdf.answer(
-        'Click "Sign in with Microsoft" on the login page. boom! uses Azure AD (MSAL) '
+        'Click "Sign in with Microsoft" on the login page. My Work uses Azure AD (MSAL) '
         "with your organizational account. No separate credentials needed."
     )
 
@@ -236,9 +236,9 @@ def build_pdf():
         "closes. This is a security choice -- open a new tab and sign in again."
     )
 
-    pdf.question("Does boom! support multiple tenants?")
+    pdf.question("Does My Work support multiple tenants?")
     pdf.answer(
-        "No. boom! is configured for a single Azure AD tenant. Multi-tenant access "
+        "No. My Work is configured for a single Azure AD tenant. Multi-tenant access "
         "would require configuration changes to the MSAL setup."
     )
 
@@ -345,7 +345,7 @@ def build_pdf():
         "and persists across sessions."
     )
 
-    pdf.question("What font does boom! use?")
+    pdf.question("What font does My Work use?")
     pdf.answer(
         "Inter, loaded via Google Fonts. It's set as both the base font and monospace "
         "font in the Fluent UI theme tokens."
@@ -363,7 +363,7 @@ def build_pdf():
     # ====================================================================
     pdf.section_title("Development")
 
-    pdf.question("How do I run boom! locally?")
+    pdf.question("How do I run My Work locally?")
     pdf.code_block(
         "npm install\n"
         'echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=secret" > .env\n'

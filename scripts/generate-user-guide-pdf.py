@@ -27,7 +27,7 @@ def sanitize_text(text):
     )
 
 
-# -- Color palette (boom! brand) ---------------------------------------------
+# -- Color palette (My Work brand) ---------------------------------------------
 BRAND   = (74, 158, 255)
 NAVY    = (10, 14, 24)
 ACCENT  = (74, 158, 255)
@@ -64,7 +64,7 @@ class UserGuidePDF(FPDF):
             return
         self.set_font("Helvetica", "I", 8)
         self.set_text_color(*LIGHT)
-        self.cell(0, 6, sanitize_text("boom! -- User Guide"), align="L")
+        self.cell(0, 6, sanitize_text("My Work -- User Guide"), align="L")
         self.cell(0, 6, f"Page {self.page_no()}", align="R", new_x="LMARGIN", new_y="NEXT")
         self.set_draw_color(*DIVIDER)
         self.line(self.l_margin, self.get_y(), self.w - self.r_margin, self.get_y())
@@ -226,7 +226,7 @@ def build_pdf():
     pdf.set_y(30)
     pdf.set_font("Helvetica", "B", 36)
     pdf.set_text_color(*WHITE)
-    pdf.cell(0, 16, "boom!", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 16, "My Work", align="C", new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_font("Helvetica", "", 16)
     pdf.set_text_color(*BRAND)
@@ -247,7 +247,7 @@ def build_pdf():
     pdf.set_font("Helvetica", "", 10)
     pdf.set_text_color(*MED)
     pdf.multi_cell(0, 6.5, sanitize_text(
-        "How to use boom! -- your internal business management tool for "
+        "How to use My Work -- your internal business management tool for "
         "accounts, contacts, tasks, ideas, impacts, projects, and meeting summaries."
     ), align="C")
 
@@ -263,7 +263,7 @@ def build_pdf():
 
     pdf.callout_box(
         "Tip",
-        "boom! uses your Azure AD credentials -- no separate account needed. "
+        "My Work uses your Azure AD credentials -- no separate account needed. "
         "Your session persists until you close the browser tab."
     )
 
