@@ -171,7 +171,12 @@ class UserGuidePDF(FPDF):
         self.ln(6.5)
 
     def styled_table(self, headers, rows, col_widths, row_height=6, font_size=7.5):
-        """Draw a table, wrapping long cells and repeating the header after a page break."""
+        """Draw a table, wrapping long cells.
+
+        A table that fits on one page is never split: it moves to the next page whole.
+        A longer one continues without a second header row, so the PDF has the same
+        words as the markdown.
+        """
         line_h = 4
         self.set_font("Helvetica", "", font_size)
         wrapped = [
@@ -194,14 +199,15 @@ class UserGuidePDF(FPDF):
                 self.cell(col_widths[i], row_height + 1, sanitize_text(h), border=0, align="C", fill=True)
             self.ln()
 
-        if self.will_page_break(row_height + 1 + heights[0]):
+        total = row_height + 1 + sum(heights)
+        page_room = self.h - self.t_margin - self.b_margin - 12
+        if self.will_page_break(total if total <= page_room else row_height + 1 + heights[0]):
             self.add_page()
         draw_header()
         for r_idx, cells in enumerate(wrapped):
             height = heights[r_idx]
             if self.will_page_break(height):
                 self.add_page()
-                draw_header()
             self.set_font("Helvetica", "", font_size)
             self.set_text_color(*DARK)
             self.set_fill_color(*(ROW_ALT if r_idx % 2 == 0 else ROW_WHT))
@@ -303,357 +309,545 @@ def build_pdf():
     # GETTING STARTED
     # ====================================================================
     pdf.add_page()
-    pdf.section_title("1. Getting Started")
+    pdf.section_title("Getting Started")
 
     pdf.numbered_item(1, "Go to https://www.ohgeesolutions.com/work/ in your browser")
-    pdf.numbered_item(2, 'Click "Sign in with Microsoft" and authenticate with your organizational account')
-    pdf.numbered_item(3, "You will land on the Dashboard showing an overview of your data")
-
+    pdf.numbered_item(
+        2,
+        'Click "Sign in with Microsoft" and authenticate with your organizational account'
+    )
+    pdf.numbered_item(
+        3,
+        "You will land on home, which lists the tasks that need your attention first"
+    )
     pdf.callout_box(
         "Tip",
-        "My Work uses your Azure AD credentials -- no separate account needed. "
-        "Your session persists until you close the browser tab."
+        "My Work uses your Azure AD credentials -- no separate account needed. Your session "
+        "persists until you close the browser tab."
     )
 
     # ====================================================================
     # NAVIGATION
     # ====================================================================
-    pdf.section_title("2. Navigation")
+    pdf.section_title("Navigation")
 
     pdf.body_text(
-        "The sidebar (left) organizes pages into sections. Click the chevron at the top to "
-        "collapse/expand it. The current page is highlighted in blue."
+        "The sidebar (left) organizes pages into sections. Click the arrow at the top to "
+        "collapse it, and the menu icon to open it again. The current page is highlighted "
+        "in blue."
     )
     pdf.styled_table(
         ["Section", "Pages", "Icon"],
         [
-            ["insights", "dashboard, my board", "Home, Grid"],
+            ["overview", "home, my board", "Home, Grid"],
             ["activity", "tasks, personal, ideas, meetings", "CheckboxChecked, Sparkle, LightbulbFilament, PeopleTeam"],
             ["core", "accounts, contacts, projects", "Building, Person, Briefcase"],
             ["capture", "impacts", "Flash"],
             ["(Bottom)", "about this site", "Info"],
         ],
-        [25, 58, 87],
+        [20, 56, 99],
     )
     pdf.ln(3)
-    pdf.body_text("At the bottom of the sidebar you'll find your avatar, name, and a Sign out button.")
+    pdf.body_text(
+        "At the bottom of the sidebar you'll find your avatar, name, and a Sign out button."
+    )
+    pdf.body_text(
+        "The top bar shows the name of the page you are on. On the right are the Search or "
+        "create box and the sun/moon switch for the theme. Both are described later in this "
+        "guide."
+    )
 
     # ====================================================================
-    # DASHBOARD (ANALYTICS)
+    # HOME
     # ====================================================================
-    pdf.section_title("3. Dashboard (Analytics)")
+    pdf.section_title("Home")
 
+    pdf.body_text("Home (/) is the first page you see. It shows what to work on next.")
     pdf.body_text(
-        "The dashboard (/) is your home page, showing insights and analytics computed from your "
-        "action items."
+        "At the top are today's date and one sentence about your tasks, for example \"2 "
+        'overdue, 3 due in the next 7 days." Below that are two tabs: Today and Insights.'
     )
 
-    pdf.subsection_title("Quick Create Bar")
+    pdf.subsection_title("Today")
+    pdf.body_text("Today lists the tasks that need attention, in up to four lists:")
+    pdf.bullet("-- the date has passed and the task is not complete", bold_lead="Overdue")
+    pdf.bullet("-- the date is today or in the six days after it", bold_lead="Next 7 days")
+    pdf.bullet(
+        "-- tasks set to Top priority that are not already in a list above",
+        bold_lead="Top priority"
+    )
+    pdf.bullet(
+        "-- tasks with the status Pending comm. or On hold that are not already in a list above",
+        bold_lead="Waiting on others"
+    )
     pdf.body_text(
-        "The top bar has pill-style buttons for creating any record type: work, personal, "
-        "learning, idea, meeting, project, account, or contact. Clicking a button navigates to "
-        "the corresponding entity page with the new record dialog pre-opened. The work, personal, "
-        "and learning buttons each pre-set the task type."
+        "A task shows once, in the first list it fits. Completed tasks are not shown. A "
+        "list with nothing in it is left out. The number beside each heading is how many "
+        "tasks are in that list."
     )
-
-    pdf.subsection_title("KPI Cards")
     pdf.body_text(
-        "Four cards across the top summarize your data at a glance: Total Items (all action "
-        "items), Completion Rate (percentage complete), In Progress (actively being worked), and "
-        "High/Top Priority (items needing attention). Each card has an accent-colored icon badge."
+        "Use the Task type filter (All, Work, Personal, Learning) above the lists to show "
+        "one type of task. Home remembers your choice."
+    )
+    pdf.body_text(
+        "Each row shows the task name, its account, its date, its status, and its priority. "
+        'Dates read as "Today", "Tomorrow", "Yesterday", or a weekday when they are close; '
+        "otherwise you see the date. Dates in the Overdue list are red."
+    )
+    pdf.body_text("From a row you can:")
+    pdf.bullet(
+        "-- click the circle with a check mark at the start of the row (Mark complete). The "
+        "task leaves the list.",
+        bold_lead="Finish the task"
+    )
+    pdf.bullet("-- click its name. It opens in the side panel.", bold_lead="Open the task")
+    pdf.bullet(
+        "-- click the status or priority, then pick a new value from the menu.",
+        bold_lead="Change the status or priority"
+    )
+    pdf.body_text(
+        "If there is nothing to show, Home says so. \"You're clear\" means nothing is "
+        "overdue, due in the next 7 days, top priority, or waiting on someone; the Open My "
+        'board button takes you to the rest of your tasks. "Add your first task" appears '
+        "when you have no tasks yet; the New task button opens the form. If the tasks can't "
+        "be loaded, click Try again."
     )
 
-    pdf.subsection_title("Charts")
-    pdf.body_text("Below the KPIs, four chart panels visualize your data:")
-    pdf.bullet(
-        "-- SVG donut chart showing action items by workflow status (Recognized, In Progress, "
-        "Pending Comm., On Hold, Wrapping Up, Complete) with a legend",
-        bold_lead="Status Breakdown"
+    pdf.subsection_title("Insights")
+    pdf.body_text(
+        "Insights holds the figures and charts. They count all of your active tasks, of "
+        "every type, whatever the Task type filter on Today is set to."
     )
+    pdf.body_text("Four figures run across the top:")
+    pdf.bullet("-- how many active tasks you have", bold_lead="Tasks")
     pdf.bullet(
-        "-- Horizontal bar chart by priority level (Low, Eh, Top Priority, High) with a summary "
-        "line for High + Top Priority",
-        bold_lead="Priority Distribution"
+        "-- the share of them that are complete, as a percentage and as a count",
+        bold_lead="Complete"
     )
+    pdf.bullet("-- how many have the status In progress", bold_lead="In progress")
     pdf.bullet(
-        "-- Stacked proportional bar plus individual breakdown bars for Personal, Work, and "
-        "Learning items with percentage labels",
-        bold_lead="Task Types"
+        "-- how many are High or Top priority, including completed ones",
+        bold_lead="High or top priority"
     )
+    pdf.body_text("Four charts follow:")
     pdf.bullet(
-        "-- Horizontal bar chart showing top 8 accounts by action item count",
-        bold_lead="Items by Account"
+        "-- a ring showing how many tasks are in each status, with the total in the middle "
+        "and a list of the counts beside it",
+        bold_lead="Status"
+    )
+    pdf.bullet("-- one bar for each priority: Low, Eh, High, Top priority", bold_lead="Priority")
+    pdf.bullet("-- one bar each for Work, Personal, and Learning", bold_lead="Task type")
+    pdf.bullet(
+        "-- the eight accounts with the most tasks. Tasks with no account are counted "
+        'together as "No account".',
+        bold_lead="Tasks by account"
     )
 
     # ====================================================================
     # MY BOARD
     # ====================================================================
-    pdf.section_title("4. My Board")
+    pdf.section_title("My Board")
 
     pdf.body_text(
-        "My Board (/board) is your kanban-style workspace. Everything is visible at a glance, and "
-        "most actions can be performed without leaving the page."
+        "My Board (/board) shows your tasks as cards, in one column for each status. Use it "
+        "to see where every task stands and to move tasks along."
+    )
+    pdf.body_text(
+        "The board shows tasks only. Projects and ideas have their own pages in the sidebar."
     )
 
-    pdf.subsection_title("Quick Create Bar")
-    pdf.body_text(
-        "The top bar has pill-style buttons for creating any record type: task, personal, "
-        "learning, idea, meeting, account, contact, project, or impact. The "
-        "task/personal/learning buttons each pre-set the task type. Click a button, fill the "
-        "inline form, and save -- you stay on the board the whole time. Save buttons show a "
-        "spinner and disable while saving to prevent duplicates."
+    pdf.subsection_title("Toolbar")
+    pdf.bullet(
+        "-- choose Work, Personal, Learning, or All. The board opens on Work and remembers "
+        "your choice.",
+        bold_lead="Task type"
     )
+    pdf.bullet(
+        "-- switch this on to look at tasks you have deactivated. See Deactivated Tasks below.",
+        bold_lead="Show deactivated"
+    )
+    pdf.bullet("The toolbar also shows how many tasks are on the board.")
 
     pdf.subsection_title("Parking Lot")
     pdf.body_text(
-        "A horizontal collapsible bar (lime green accent, car icon) spanning above the three "
-        'columns. Bookmark any item from the board to "park" it here for quick access. Up to 5 '
-        "items can be parked and they display as 200px-wide tiles flowing horizontally. Click an "
-        "action item or idea tile to open its view dialog inline; other entity types navigate to "
-        "their list page. Click X to remove an item. You can also drag items from the Work, "
-        "Projects, or Ideas columns directly into the Parking Lot. Click the chevron (up/down) on "
-        "the left to collapse or expand the bar. When collapsed, it auto-expands if you drag an "
-        "item over it. The collapsed/expanded state is remembered across sessions."
+        "The parking lot is a bar above the columns for records you want to keep in view. "
+        "It holds up to 5 records, and they can be of any kind: a task, an idea, an "
+        "account, a contact, a project, an impact, or a meeting. The heading shows how many "
+        'are parked, for example "2 of 5".'
     )
-
-    pdf.subsection_title("Work Column")
+    pdf.body_text("To park a record:")
+    pdf.bullet("Open any record and click Park at the top of the side panel.")
+    pdf.bullet("On a task card, click the ... button and choose Park.")
+    pdf.bullet("Drag a task card onto the parking lot.")
     pdf.body_text(
-        "The widest column (flex: 2) showing action items filtered by type. Each card shows name, "
-        "date, account, and colored pill badges for priority and status. Click to open the "
-        "view/edit dialog inline. A small w/p/l/a toggle in the column header lets you switch "
-        "between work (red accent), personal (cyan accent), learning (purple accent), and all "
-        "(blue accent) action items."
+        "Each parked record shows its name and what kind of record it is. Click the name to "
+        "open the record. Click the X to take it out of the parking lot. Drag a parked "
+        "record left or right to change the order."
     )
-
-    pdf.subsection_title("Projects Column")
     pdf.body_text(
-        "Blue-accented column listing all projects with name and account. Click to open the "
-        "view/edit dialog inline on the board (with notes timeline). Each project tile has park "
-        "(car) and deactivate (trash) action buttons, same as work items and ideas."
+        "Click the Parking lot heading to close or open the bar. The board remembers which "
+        "you chose. If the bar is closed and you drag a task card over it, it opens by "
+        "itself."
     )
-
-    pdf.subsection_title("Ideas Column")
     pdf.body_text(
-        "Purple-accented column listing all ideas with name, category badge, and account. Click "
-        "to open the view/edit dialog inline."
+        "If you try to park a sixth record, a message tells you the parking lot is full. "
+        "Remove one first."
     )
-
-    pdf.subsection_title("Active / Inactive Toggle")
     pdf.body_text(
-        'Each column header (work, projects, ideas) has a small A/I toggle pill. By default, "A" '
-        'is selected showing active records. Click "I" to view inactive (deactivated) records '
-        "instead. This lets you review items you've previously deactivated without leaving the "
-        "board."
+        "The parking lot is saved in this browser only. It does not follow you to another "
+        "browser or computer."
     )
 
-    pdf.subsection_title("Drag-and-Drop")
-    pdf.body_text("Board columns support drag-and-drop:")
+    pdf.subsection_title("Status Columns")
+    pdf.body_text(
+        "There are six columns, one for each status: Pondering, In progress, Pending comm., "
+        "On hold, Wrapping up, and Complete. Each heading has a colored dot, the status "
+        "name, and the number of tasks in the column. A task with no status sits in "
+        "Pondering."
+    )
+    pdf.body_text(
+        "In each column the most urgent tasks come first: Top priority, then High, Eh, and "
+        "Low. Tasks with the same priority are in date order. You cannot drag cards into a "
+        "different order within a column."
+    )
+
+    pdf.subsection_title("Task Cards")
+    pdf.body_text(
+        "Each card shows the task name, its date, its account, and its priority. A date "
+        "that has passed is red, unless the task is complete."
+    )
+    pdf.bullet("Click the name to open the task in the side panel.")
+    pdf.bullet("Click the priority to pick a different priority.")
     pdf.bullet(
-        "Drag any item from the Work, Projects, or Ideas columns into the Parking Lot bar to "
-        "bookmark it. The bar auto-expands if it's collapsed.",
-        bold_lead="Drag to park:"
-    )
-    pdf.bullet(
-        "Drag items up or down within any column to customize their order. Your custom order is "
-        "saved to localStorage and persists across sessions.",
-        bold_lead="Reorder within a column:"
+        "Click the ... button for more: Move to another status, Park (or Remove from "
+        "parking lot), and Deactivate."
     )
 
-    pdf.subsection_title("Tile Tooltips")
+    pdf.subsection_title("Changing a Task's Status")
     pdf.body_text(
-        "Hover over any board tile (work, projects, or parking lot) for about half a second and a "
-        "rich tooltip appears with an arrow showing the full details that get truncated on the "
-        "small tiles. Work tile tooltips show the full name, description, date, account, status, "
-        "and priority. Project tile tooltips show name, description, and account. Parking lot "
-        "tile tooltips show the full name and entity type."
+        "Drag the card to another column and drop it. The status is saved straight away. "
+        "You can also click ... on the card and choose a status under Move to."
+    )
+    pdf.body_text(
+        "If the change can't be saved, the card goes back to where it was and a message "
+        "tells you."
     )
 
-    pdf.subsection_title("Priority Dots (Tile Color-Coding)")
-    pdf.body_text(
-        "Hover over any tile on the board (work, ideas, projects, parking lot) and colored dots "
-        "appear in the top-right corner. Click a dot to set a visual priority color:"
+    pdf.subsection_title("Adding a Task")
+    pdf.numbered_item(1, "Click Add task at the top of the column you want")
+    pdf.numbered_item(2, "Type the task name and press Enter")
+    pdf.numbered_item(
+        3,
+        "The box stays open, so you can type another. Press Esc when you are done. If you "
+        "click somewhere else while a name is typed, that task is added and the box closes."
     )
-    pdf.bullet("(empty circle) -- remove the color", bold_lead="Clear")
-    pdf.bullet("-- Low priority", bold_lead="Blue")
-    pdf.bullet("-- Eh priority", bold_lead="Orange")
-    pdf.bullet("-- High priority", bold_lead="Red")
-    pdf.bullet("-- Top priority", bold_lead="Dark Red")
     pdf.body_text(
-        "For work items and ideas, this actually updates the priority field in Dataverse. For "
-        "projects and parking lot items, the color is visual-only and stored in your browser. "
-        "Priority dots also appear on tile views of the Tasks, Ideas, Personal, and Projects "
-        "entity pages."
+        "The new task gets the status of that column, the task type you are filtering by "
+        "(Work when the filter is All), and today's date. Open the task to add the rest."
+    )
+
+    pdf.subsection_title("Deactivated Tasks")
+    pdf.body_text(
+        "Switch on Show deactivated to see the tasks you have deactivated, in the same six "
+        "columns. They are there to look at: you cannot drag them, change them, or add "
+        "tasks while the switch is on. Switch it off to go back to your active tasks."
     )
 
     # ====================================================================
     # WORKING WITH RECORDS
     # ====================================================================
-    pdf.section_title("5. Working with Records")
+    pdf.section_title("Working with Records")
 
     pdf.subsection_title("Creating a Record")
-    pdf.body_text("", bold_lead="From any entity page:")
-    pdf.numbered_item(1, "Navigate to the page (e.g., tasks)")
-    pdf.numbered_item(2, 'Click the "New" button in the top-right')
-    pdf.numbered_item(3, "Fill in the form fields and click Save")
-    pdf.body_text("", bold_lead="From the dashboard or my board:")
-    pdf.bullet(
-        "Use the quick create bar at the top -- on the dashboard, buttons navigate to the entity "
-        "page with the new dialog open; on my board, inline forms open directly"
+    pdf.body_text("There are three ways to create a record.")
+    pdf.body_text("", bold_lead="From the record's page:")
+    pdf.numbered_item(1, "Go to the page (for example, tasks)")
+    pdf.numbered_item(
+        2,
+        "Click the New button at the top right. On accounts and contacts it is called Add "
+        "Account and Add Contact."
     )
-
-    pdf.subsection_title("Viewing a Record")
+    pdf.numbered_item(3, "Fill in the form and click Save")
     pdf.body_text(
-        "Click the name of any record (shown as a blue link) to open its view dialog. View "
-        "dialogs show all details plus related records where applicable."
+        "press Ctrl+K, type the name of a task or an idea, and choose Create task or Create "
+        "idea. See Search or Create below.",
+        bold_lead="From anywhere, with the keyboard:"
+    )
+    pdf.body_text("click Add task at the top of a status column.", bold_lead="From My Board:")
+
+    pdf.subsection_title("Opening a Record")
+    pdf.body_text(
+        "Click the name of any record. It opens in a side panel on the right, and the page "
+        "you were on stays behind it. This works everywhere you see a record name: on the "
+        "record pages, on Home, on My Board, in the parking lot, and in search results."
+    )
+    pdf.body_text(
+        "To close the panel, click the X at its top right, press Esc, or click outside it."
     )
 
     pdf.subsection_title("Editing a Record")
-    pdf.numbered_item(1, "Open the view dialog by clicking the record name")
-    pdf.numbered_item(2, "Click Edit -- fields switch inline from read-only to editable")
-    pdf.numbered_item(3, "Modify the fields and click Save (button disables with a spinner while saving)")
-    pdf.numbered_item(4, "Click Cancel to discard changes and return to view mode")
+    pdf.body_text(
+        "There is no Edit button and no Save button. You change a field right where you see "
+        "it, and it saves by itself."
+    )
+    pdf.bullet(
+        "-- click the field, type, then press Enter or click somewhere else. In a large "
+        "text box such as Description, Enter starts a new line, so click somewhere else (or "
+        "press Tab) to save.",
+        bold_lead="Text and dates"
+    )
+    pdf.bullet(
+        "(status, priority, account, and so on) -- pick a value. It saves as soon as you pick.",
+        bold_lead="Dropdowns"
+    )
+    pdf.bullet(
+        "-- press Esc before you leave the field. The old value comes back.",
+        bold_lead="To undo what you are typing"
+    )
+    pdf.bullet(
+        "-- pick None in the dropdown.",
+        bold_lead="To clear an account, contact, or project"
+    )
+    pdf.body_text(
+        "The top of the panel says Saving... while a change is on its way and Saved when it "
+        "is done. If a change can't be saved, the old value comes back and a message tells "
+        "you which field failed. Nothing is lost without you knowing."
+    )
+    pdf.body_text(
+        "Some fields can't be left empty: the name of any record, the date of a task or an "
+        "impact, and the last name of a contact. If you empty one, the panel tells you and "
+        "puts the old value back."
+    )
+    pdf.body_text(
+        "When you open a record from inside another record (for example, a contact from an "
+        "account), a Back button appears at the top left of the panel. It returns you to "
+        "the record you came from."
+    )
+
+    pdf.subsection_title("Changing Status or Priority from a List")
+    pdf.body_text(
+        "You do not have to open a task to change its status or priority. On tasks, "
+        "personal, Home, and My Board, click the status or the priority and pick a new "
+        "value from the menu. On ideas you can change the priority the same way."
+    )
 
     pdf.subsection_title("Deactivating a Record")
-    pdf.bullet("Click the trash icon in the list actions or on my board tiles")
-    pdf.bullet("Confirm the deactivation in the dialog")
-    pdf.bullet("Records are deactivated (hidden from lists) rather than permanently deleted")
+    pdf.body_text("Deactivating hides a record from the lists. It does not delete it.")
+    pdf.bullet(
+        "On a record page in list view, click the box icon at the end of the row (it shows "
+        "Deactivate when you point at it)"
+    )
+    pdf.bullet("Or open the record and click Deactivate at the top of the side panel")
+    pdf.bullet("On My Board, click ... on a task card and choose Deactivate")
+    pdf.body_text(
+        "A dialog asks you to confirm. If the record was in the parking lot, it is removed "
+        "from there as well."
+    )
+    pdf.body_text(
+        "A deactivated record opens with a notice saying it can't be changed. Deactivated "
+        "tasks can be seen on My Board with Show deactivated. There is no button in My Work "
+        "to bring a record back; that is done in Dataverse."
+    )
+
+    # ====================================================================
+    # SEARCH OR CREATE
+    # ====================================================================
+    pdf.section_title("Search or Create")
+
+    pdf.body_text(
+        "One box finds records, jumps to pages, and creates records. Open it by pressing "
+        "Ctrl+K (Cmd+K on a Mac) on any page, or by clicking Search or create in the top "
+        "bar."
+    )
+    pdf.bullet(
+        "-- start typing a name. Matching accounts, contacts, tasks, ideas, projects, "
+        "meetings, and impacts appear under Records, up to eight at a time. Choose one to "
+        "open it in the side panel.",
+        bold_lead="Find a record"
+    )
+    pdf.bullet(
+        "-- type its name, then choose Create task, Create personal task, or Create idea. "
+        "The record is created straight away and opens in the side panel so you can add "
+        "details. A task made this way is dated today and starts in Pondering.",
+        bold_lead="Create a task or an idea"
+    )
+    pdf.bullet(
+        "-- under Create, choose New task, New personal task, New learning task, New idea, "
+        "New meeting, New project, New account, New contact, or New impact.",
+        bold_lead="Open a blank form"
+    )
+    pdf.bullet(
+        "-- under Go to, choose a page. Typing part of its name narrows the list.",
+        bold_lead="Go to a page"
+    )
+    pdf.body_text("Use the Up and Down arrow keys to move, Enter to choose, and Esc to close.")
 
     # ====================================================================
     # ENTITY PAGES
     # ====================================================================
-    pdf.section_title("6. Entity Pages")
+    pdf.section_title("Entity Pages")
 
     pdf.body_text(
-        "All 8 entity pages have a list/tile view toggle in the toolbar switching between a "
-        "DataGrid (list) and 220px tile cards. Your preference is persisted to localStorage per "
-        "page."
+        "All 8 entity pages have a search box and a list/tile view toggle in the toolbar "
+        "switching between a DataGrid (list) and 220px tile cards. Your preference is "
+        "persisted to localStorage per page. In list view, click a column heading to sort."
     )
 
     pdf.subsection_title("Accounts")
     pdf.body_text(
-        "Track customer accounts with optional parent account relationships. The view dialog "
-        "shows a 3-column layout with all related records: contacts, action items, ideas, "
-        "impacts, meeting summaries, and a notes timeline."
+        "Track customer accounts with optional parent account relationships. An account "
+        "opens in a wider side panel. Below the name and parent account it lists everything "
+        "linked to the account: contacts, tasks, ideas, impacts, and meetings, then its "
+        "notes. Each list has an Add button that creates a new record already linked to the "
+        "account. Click any record in a list to open it, then Back to return to the "
+        "account."
     )
 
     pdf.subsection_title("Contacts")
     pdf.body_text(
-        "Manage contact records linked to accounts. The view dialog shows contact details plus "
-        "related ideas."
+        "Manage contact records linked to accounts. The side panel shows the contact's "
+        "details plus related ideas."
     )
 
     pdf.subsection_title("Tasks (Action Items)")
     pdf.body_text(
         "Task management with status, priority, and type tracking. Supports "
-        "work/personal/learning categorization. The view dialog shows details plus a notes "
-        "timeline."
+        "work/personal/learning categorization. The side panel shows the task's details "
+        "plus its notes."
     )
     pdf.body_text(
-        "A Work/Personal/Learning/All dropdown (defaults to Work) filters action items by task "
-        "type.",
+        "A Work/Personal/Learning/All dropdown (defaults to Work) filters action items by "
+        "task type.",
         bold_lead="Filter:"
     )
     pdf.body_text(
-        "Recognized/Pondering -> In Progress -> Pending Communication -> On Hold -> Wrapping Up "
-        "-> Complete",
+        "Pondering -> In progress -> Pending comm. -> On hold -> Wrapping up -> Complete. "
+        "The forms show the longer names used in Dataverse: Recognized/Pondering, In "
+        "Progress, Pending Communication, On Hold, Wrapping Up, Complete.",
         bold_lead="Status workflow:"
     )
     pdf.body_text(
-        "Low... but on deck for sure | Eh... Get to it when you can | High... next in line after "
-        "top priority... | Top priority... no kidding!",
+        "Low... but on deck for sure | Eh... Get to it when you can | High... next in line "
+        "after top priority... | Top priority... no kidding! Lists and cards show the short "
+        "names: Low, Eh, High, Top priority.",
         bold_lead="Priority options (dropdown order):"
+    )
+    pdf.body_text(
+        "a date shows in red when it is before today and the task is not complete.",
+        bold_lead="Overdue:"
     )
 
     pdf.subsection_title("Personal")
     pdf.body_text(
-        "Dedicated page for personal action items (task type = Personal). Features a page header "
-        "with Sparkle icon and a search box for filtering by name. Click New Personal Task to add "
-        "one; the type is set for you. The view/edit dialog includes a notes timeline."
+        "Dedicated page for personal action items (task type = Personal) that are not "
+        "complete. It opens in tile view and has a search box for filtering by name. Click "
+        "New Personal Task to add one; the type is set for you. When you set a task to "
+        "Complete it leaves this page; you can still find it on tasks."
     )
 
     pdf.subsection_title("Ideas")
     pdf.body_text(
-        "Idea pipeline with technology categorization (Copilot Studio, Canvas Apps, Model-Driven "
-        "Apps, Power Automate, Power Pages, Azure, AI General, App General, Other), priority "
-        "setting, and optional project association. View dialog shows details plus a notes "
-        "timeline."
+        "Idea pipeline with technology categorization (Copilot Studio, Canvas Apps, "
+        "Model-Driven Apps, Power Automate, Power Pages, Azure, AI General, App General, "
+        "Other), priority setting, and optional account, contact, and project association. "
+        "The side panel shows the idea's details plus its notes."
     )
 
     pdf.subsection_title("Projects")
-    pdf.body_text("Project tracking linked to accounts. View dialog shows details plus a notes timeline.")
+    pdf.body_text(
+        "Project tracking linked to accounts. The side panel shows the project's details "
+        "plus its notes."
+    )
 
     pdf.subsection_title("Impacts")
     pdf.body_text(
-        "Track business impacts with date and account association. Simple view dialog without "
-        "notes."
+        "Track business impacts with date and account association. The side panel shows the "
+        "details; impacts have no notes."
     )
 
     pdf.subsection_title("Meeting Summaries")
     pdf.body_text(
-        "Meeting documentation with extended text support (5000 char max) and optional project "
-        "association. Wider dialog to accommodate summary text."
+        "Meeting documentation with extended text support (5000 char max) and optional "
+        "account and project association. The Summary box shows how many characters you "
+        "have used. Meetings have no notes."
     )
 
     # ====================================================================
     # NOTES & ATTACHMENTS
     # ====================================================================
-    pdf.section_title("7. Notes & Attachments")
+    pdf.section_title("Notes & Attachments")
 
     pdf.body_text("Notes are available on accounts, action items, ideas, and projects.")
-    pdf.numbered_item(1, "Open a record's view dialog to see its Notes Timeline (right column)")
-    pdf.numbered_item(2, "Type a note and click Add Note")
+    pdf.numbered_item(
+        1,
+        "Open a record. Its notes are under the Notes heading at the bottom of the side panel."
+    )
+    pdf.numbered_item(2, "Type a note in the Add a note... box and click Add Note")
     pdf.numbered_item(3, "Click Attach to add a file (stored as base64 in Dataverse)")
-    pdf.numbered_item(4, "Click the download icon on an attached file to download it")
-    pdf.numbered_item(5, "Click the delete icon to permanently remove a note")
+    pdf.numbered_item(4, "Click the file name under a note to download the file")
+    pdf.numbered_item(
+        5,
+        "Click the X on a note (Delete note) to permanently remove it. You are not asked to "
+        "confirm, and it can't be undone."
+    )
 
     # ====================================================================
     # THEME TOGGLE
     # ====================================================================
-    pdf.section_title("8. Theme Toggle")
+    pdf.section_title("Theme Toggle")
 
     pdf.body_text(
         "Use the sun/moon toggle in the top bar to switch between light and dark mode. Your "
-        "preference is saved and persists across sessions. On first visit, the app respects your "
-        "system preference."
+        "preference is saved and persists across sessions. On first visit, the app respects "
+        "your system preference."
     )
 
     # ====================================================================
     # COPILOT ASSISTANT
     # ====================================================================
-    pdf.section_title("9. Copilot Assistant")
+    pdf.section_title("Copilot Assistant")
 
     pdf.body_text(
         "Click the rocket icon button (bottom-right corner) to open the AI chat panel. The "
-        "assistant connects via SSO -- no additional sign-in needed. Close and reopen the panel "
-        "to continue the same conversation. The chat adapts to your current theme."
+        "assistant connects via SSO -- no additional sign-in needed. Close and reopen the "
+        "panel to continue the same conversation. The chat adapts to your current theme."
     )
     pdf.body_text(
-        "Click the reset button (circular arrow icon) in the chat header to clear the current "
-        "conversation and start fresh. This tears down the Direct Line connection and establishes "
-        "a new one.",
+        "Click the reset button (circular arrow icon) in the chat header to clear the "
+        "current conversation and start fresh. This tears down the Direct Line connection "
+        "and establishes a new one.",
         bold_lead="Reset conversation:"
+    )
+    pdf.body_text(
+        "The rocket floats over the bottom-right corner of the page. Every page leaves "
+        "empty space at the bottom, so you can always scroll the last row clear of it."
     )
 
     # ====================================================================
     # TIPS
     # ====================================================================
-    pdf.section_title("10. Tips")
+    pdf.section_title("Tips")
 
     pdf.bullet(
-        "Use the sidebar to jump between pages. Collapsed mode shows icons with tooltips.",
+        "Use the sidebar to jump between pages. Collapsed mode shows icons with tooltips. "
+        "Or press Ctrl+K and type the name of a page.",
         bold_lead="Quick navigation:"
     )
     pdf.bullet(
-        "All entity pages support ?new=true in the URL to auto-open the create dialog.",
+        "Ctrl+K (Cmd+K on a Mac) opens Search or create from any page.",
         bold_lead="Keyboard shortcut:"
     )
     pdf.bullet(
-        "Tasks, Ideas, and Projects support ?view=<id> to link directly to a specific record's "
-        "view dialog.",
+        "All entity pages support ?new=true in the URL to auto-open the create dialog.",
+        bold_lead="New record links:"
+    )
+    pdf.bullet(
+        "All entity pages support ?view=<id> in the URL to open a specific record in the "
+        "side panel.",
         bold_lead="Deep links:"
     )
     pdf.bullet(
-        "Bookmark frequently-referenced items from my board columns for quick access (max 5).",
+        "Park the records you keep coming back to (max 5). They stay at the top of My Board.",
         bold_lead="Parking lot:"
     )
 

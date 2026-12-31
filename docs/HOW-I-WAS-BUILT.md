@@ -8,6 +8,8 @@
 
 My Work is a React single-page application built almost entirely through conversations with Claude Code. The human (O'G) provided direction, design taste, and Dataverse domain knowledge. Claude wrote the code, built the components, and iterated on the design. The result is an internal business tool that manages customer data in Microsoft Dataverse with a custom UI, dark/light theming, and an embedded Copilot Studio AI assistant.
 
+In December 2026 a newer Claude model reviewed the finished app, fixed a set of bugs, and redesigned how it looks and works. That round is Phase 16.
+
 ---
 
 ## The Stack Decision
@@ -29,6 +31,8 @@ Zero server management, global CDN, automatic SSL, SPA routing built in. For a c
 ---
 
 ## How It Was Built
+
+Each phase is written as things stood when it was built. Phase 16 replaced a good part of phases 2, 3, 4, 7, 8, 10, 11, 13, and 14: the view/edit dialogs, the three-column board, the per-page colors, the tile tooltips, the tile color dots, and the chart-first home page. Read those phases as history. Phase 16 and the other docs describe the app as it is now.
 
 ### Phase 1: Foundation
 
@@ -200,17 +204,61 @@ In April 2026, My Work moved from its own Static Web App to a path on the portal
   - Leave `/work/*` out of the portal's sign-in, so users sign in once, through MSAL.
 - **Lesson:** The MSAL redirect URI has to include `/work/`. With only the site origin, sign-in returned to the portal home page, where MSAL isn't loaded, and users looped back to the login page.
 
+### Phase 16: Review, Bug Fixes & Redesign
+
+In December 2026 a newer Claude model was asked to look at the whole app before changing anything:
+
+- **Prompt pattern:** "check out this app. it was built using an older model and i want to make it more modern and improve the ux. ... what are your top 5-10 suggestions on how to make this app better?" and then "do the bug fixes and the first five suggestions"
+- **Result:** The review read the code and used the live app, then came back with a short list of bugs and nine suggestions, biggest UX wins first. O'G chose the bug fixes and the first five suggestions. The bug fixes went out first, on their own. The five suggestions were then built together as one redesign: Home, the board, the side panel, the look, and the Ctrl+K bar. Suggestions 6 to 9 were left for a later round.
+- **The nine suggestions:**
+  - (1) Open on what's next, not charts. Lead with overdue, due this week, top priority, and waiting on others.
+  - (2) Make the board a real board. Its columns were Work, Projects, and Ideas, so dragging could not change a task's status.
+  - (3) Edit in place. Changing anything took open, Edit, change, Save in a dialog.
+  - (4) Calm the look. One accent color, larger text, and plain labels in place of single letters and icons.
+  - (5) One search-and-create bar on Ctrl+K. There was no search across records and there were no shortcuts.
+  - (6) Fix the chat: the Direct Line secret ships in the bundle, and the chat code is about half of the download even when the chat is never opened.
+  - (7) Make data feel instant and safe: every page refetches behind a spinner, lists stop at 100 records, a failed load looks like an empty list, and a deactivated record can't be restored in the app.
+  - (8) Keyboard and small screens.
+  - (9) Refresh the foundation: Create React App is retired, and there are no tests and no automated deploy.
+- **Bug fixes:**
+  - The sign-in logo was blue on a blue square, so it could not be seen. It is now white.
+  - Completed tasks with an old date showed in red as overdue. Overdue now means the date is before today and the task is not complete.
+  - Date-only columns showed one day early in US time zones. `parseDate` in `src/utils/formatDate.ts` reads them as the calendar day they name.
+  - Status, priority, and type names and colors were defined separately on each page and disagreed: "Eh" in one place and "Medium" in another, "Recognized" for "Pondering", and a different order in the chart. They now come from one file, `src/utils/taskMeta.ts`.
+  - The floating chat button covered the buttons on the last row of a list. Pages now leave room below the last row.
+  - Found during the redesign: creating an idea or a meeting with a project selected failed, because the link was written `/tdvsp_Projects(...)`. It is now `/tdvsp_projects(...)`.
+- **Key decisions:**
+  - Home leads with a Today tab: Overdue, Next 7 days, Top priority, Waiting on others. The charts were kept and moved to an Insights tab instead of being thrown away.
+  - The board's columns became the six task statuses, so a drag now means something: it changes the status, and the change is saved at once.
+  - A record opens in a side panel, not a dialog. The page stays in view behind it, and one panel per record type serves every page, Home, the board, the parking lot, and the command bar. Before, each page carried its own view/edit dialog and the board carried more copies.
+  - Every field in the panel saves on its own, so there is no Edit, Save, or Cancel. The cost: several edits can't be thrown away together, and Escape only undoes the field you are still in. To make that safe, a failed save puts the old value back and a message names the field.
+  - The New dialogs stayed. A record that does not exist yet needs a step where you confirm it.
+  - The command bar replaced both rows of quick-create chips, the one on the old dashboard and the one on the board. It also added what the app never had: search across every kind of record.
+  - After a change, the code announces it (`notifyDataChanged`), and anything showing that kind of record reloads quietly (`useDataChanged`). The list behind the panel stays current without the page knowing the panel exists.
+  - One accent color. Status and priority keep their own colors, always with the name beside them, and overdue dates are red. Everything else is neutral. Priority names follow Dataverse: Low, Eh, High, Top priority.
+  - Framer Motion and the glass styles were removed outright, not restyled.
+- **Dropped from the board, and why:**
+  - The Projects and Ideas columns. Projects and ideas have no status, so they have no place on a status board. They keep their own pages and can still be parked.
+  - The quick-create chips and their dialogs. Ctrl+K and "Add task" at the top of each column do the job.
+  - Hand-ordering of cards within a column. A column now sorts by priority, then date, so its order means the same thing every time. The six saved orders in localStorage are no longer read.
+  - Hover tooltips. Clicking the name opens the whole record in the side panel.
+  - The one-letter toggles (w p l a, and A I) and the car and trash icons. Labelled controls replaced them: a Task type filter, a "Show deactivated" switch, and Park and Deactivate in each card's menu.
+  - The tile color dots. They did two jobs that looked the same: on tasks and ideas they set the real priority, and on projects and parked items they only stored a color in the browser. Priority is now changed through its pill.
+  - Glass styling and entrance animations, as part of calming the look.
+
 ---
 
 ## Design Principles
 
 These emerged through building, not from a design doc:
 
-1. **Inline over navigate** -- Edit in place, create from the dashboard, view details in dialogs. Minimize page transitions.
+1. **Inline over navigate** -- Edit in place, create from anywhere with Ctrl+K, and open a record in a side panel over the page you are on. Minimize page transitions.
 2. **Deactivate, don't delete** -- All records set `statecode: 1` instead of being deleted. Fetch queries filter by `statecode eq 0`. Annotations are the exception (actual deletion).
-3. **Lowercase everything** -- Nav labels, panel titles, section headers. The app has a deliberate lowercase aesthetic.
+3. **Lowercase navigation** -- Sidebar labels and the page title in the top bar are lowercase. Headings inside pages, buttons, and field labels are sentence case.
 4. **Borders over shadows** -- Subtle 1px borders define surfaces. No drop shadows, no floating cards.
-5. **Save feedback** -- Every save/update/deactivate shows a spinner on the button and disables it. Toast notifications on success/error.
+5. **Save feedback** -- New forms and deactivations show a spinner on the button and disable it, with a toast on success or error. The side panel shows "Saving..." and then "Saved" in its header. A failed save puts the old value back and says so.
+6. **One definition** -- Status, priority, and type names, colors, and order are defined once, in `src/utils/taskMeta.ts`. Every page reads them from there.
+7. **Color means something** -- One accent color. Any other color marks a status, a priority, or an overdue date, and the name is always shown with it.
 
 ---
 
@@ -239,18 +287,24 @@ These emerged through building, not from a design doc:
 
 2. **The token provider pattern is essential.** Gating the app behind `TokenProviderSetup` prevents any API call from firing before auth is ready. Every call gets a fresh token -- no stale token bugs.
 
-3. **Inline edit is simpler than separate forms.** One dialog with an `isEditing` toggle is less code and better UX than separate view/edit modes. But you have to reset `isEditing` and `editingId` when the dialog closes, or edit state leaks between records.
+3. **Inline edit is simpler than separate forms.** One dialog with an `isEditing` toggle is less code and better UX than separate view/edit modes. But you have to reset `isEditing` and `editingId` when the dialog closes, or edit state leaks between records. Phase 16 went one step further and removed edit mode: each field saves itself, so there is no edit state left to leak.
 
-4. **localStorage features (parking lot, column order) are per-browser.** This is fine for a single-user tool but wouldn't scale to multi-device. If needed, these could be moved to Dataverse user settings.
+4. **localStorage features (parking lot, view preferences, filters) are per-browser.** This is fine for a single-user tool but wouldn't scale to multi-device. If needed, these could be moved to Dataverse user settings.
 
 5. **Direct Line secrets in SPAs are inherently visible.** The secret is in the JavaScript bundle. Exchanging it immediately for a conversation token limits the exposure, but it's not truly secret. Acceptable for an internal tool.
 
 6. **Dark theme is harder than light theme.** Getting surface colors, borders, and text contrast right in dark mode takes more iteration than light mode. The `ogDarkTheme` tokens required comprehensive overrides.
 
-7. **Glassmorphism needs theme-aware CSS vars, not static rgba.** Dashboard KPI/chart cards and My Board columns/tiles all use `backdrop-filter: blur(14px) saturate(140%)` layered over `--glass-bg`. The variables live in `src/index.css` under `[data-theme="dark"]` and `[data-theme="light"]`, and `ThemeContext` writes `data-theme` onto `<html>` in its effect so the glass tokens flip in lockstep with the Fluent theme.
+7. **Glassmorphism needs theme-aware CSS vars, not static rgba.** Dashboard KPI/chart cards and My Board columns/tiles all use `backdrop-filter: blur(14px) saturate(140%)` layered over `--glass-bg`. The variables live in `src/index.css` under `[data-theme="dark"]` and `[data-theme="light"]`, and `ThemeContext` writes `data-theme` onto `<html>` in its effect so the glass tokens flip in lockstep with the Fluent theme. Phase 16 removed the glass styles; the lesson still holds for any CSS that has to follow the theme.
 
-8. **Recharts for the Dashboard, SVG for the donut.** Priority distribution, task types, and items-by-account are horizontal `<BarChart>` with per-bar `<Cell>` colors, `LabelList` counts, `animationDuration={700}`, and a glassmorphism `<Tooltip>` (`contentStyle` reuses `--glass-bg-strong`). The existing animated SVG donut for status breakdown was kept — swapping it for a Recharts `<PieChart>` would have been churn for no gain.
+8. **Recharts for the bars, SVG for the ring.** Priority, task type, and tasks-by-account are horizontal `<BarChart>` with per-bar `<Cell>` colors and `LabelList` counts. The SVG ring for status was kept — swapping it for a Recharts `<PieChart>` would have been churn for no gain. Since Phase 16 the charts live on the Insights tab, the bars are not animated, and the tooltip is a plain bordered box.
 
-9. **Framer Motion overrides `onDragStart` / `onDragEnd` types.** Wrapping kanban tiles in `motion.div` broke the native HTML5 drag handlers at compile time — framer-motion narrows those event props to its pan-gesture signature. Fix: annotate the handler param as `(e: any)`. Runtime is unchanged because native HTML5 drag fires regardless of framer's gesture subscription.
+9. **Framer Motion overrides `onDragStart` / `onDragEnd` types.** Wrapping kanban tiles in `motion.div` broke the native HTML5 drag handlers at compile time — framer-motion narrows those event props to its pan-gesture signature. Fix: annotate the handler param as `(e: any)`. Runtime is unchanged because native HTML5 drag fires regardless of framer's gesture subscription. Phase 16 removed Framer Motion, and the board's cards are plain elements with native drag handlers again.
 
 10. **Griffel `:hover` + `borderColor` quirk.** Adding `borderColor: "string"` inside a nested `:hover` selector triggers `TS2322: Type 'string' is not assignable to type 'undefined'` when the parent rule uses the `border` long-form. Drop `borderColor` from `:hover` and keep just `backgroundColor` + `transform`.
+
+11. **A date-only column is not a moment in time.** Dataverse returns a date-only column as midnight UTC, for example `2026-04-20T00:00:00Z`. `new Date()` turns that into the evening before in US time zones, so every task and impact date showed one day early. Read the value as the calendar day it names (`parseDate` in `formatDate.ts`), compare it with the start of the local day, and write "today" as the local date, not the UTC date.
+
+12. **Define names and colors in one place.** Status, priority, and type labels and colors were copied into each page, and the copies drifted. One page said "Eh" where another said "Medium", one said "Recognized" where another said "Pondering", and the chart used its own order. They now live in `src/utils/taskMeta.ts`, and a page that needs one imports it.
+
+13. **Check a suspected bug against the live API before fixing it.** Reading the code suggested that `/tdvsp_Projects(...)` in a lookup binding was wrong, and that a lookup could be cleared by sending `null`. Both were guesses until they were tested. A short script created throwaway records, made each call against Dataverse, and deleted the records afterwards. The capital-P path returned a 400 ("Resource not found for the segment 'tdvsp_Projects'"), the lowercase path returned a 201, and a `null` binding cleared the lookup. The fix was then a one-word change, and the "None" choice in the side panel was known to work.

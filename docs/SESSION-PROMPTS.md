@@ -1,6 +1,11 @@
 # UI Improvement Prompts — Session Reference
 
-Prompts from the session that added tile color-coding, priority dots, and new Dataverse fields. Adapt entity names, field names, and table prefixes for your target app.
+Prompts from two sessions. Adapt entity names, field names, and table prefixes for your target app.
+
+- **Prompts 1 to 8** are from the session that added tile color-coding, priority dots, and new Dataverse fields.
+- **Prompts 9 and 10** are from the December 2026 session that reviewed the app, fixed bugs, and redesigned the UI.
+
+The redesign removed tile colors and the color dots, so what prompts 1 to 3 and 6 to 8 built is no longer in the app; priority is now changed by clicking the priority pill. It also removed the dashboard's quick create dialogs that prompt 5 changed. The fields added by prompt 4 are still there. The prompts are kept because they still show how to ask for that kind of change.
 
 ---
 
@@ -74,3 +79,34 @@ Prompts from the session that added tile color-coding, priority dots, and new Da
 | orange | light orange | Eh |
 | red | light red | High |
 | dark red | darker red | Top Priority |
+
+---
+
+## 9. Review the App and Ask for Suggestions
+
+> check out this app. it was built using an older model and i want to make it more modern and improve the ux. ... what are your top 5-10 suggestions on how to make this app better?
+
+**What it does:** Asks for a review before anything is changed. The model read the code and used the live app, then answered with a short list of bugs and nine suggestions, ordered by how much each would help the user. No code was changed at this step. (The "..." marks a part of the prompt left out here because it was about a different job.)
+
+**The nine suggestions:**
+| # | Suggestion |
+|---|------------|
+| 1 | Open on what's next, not charts |
+| 2 | Make the board a real board, with status columns |
+| 3 | Edit in place, in a side panel whose fields save as you change them |
+| 4 | Calm the look: one accent color, larger text, plain labels |
+| 5 | One search-and-create bar on Ctrl+K |
+| 6 | Fix the chat |
+| 7 | Make data feel instant and safe |
+| 8 | Keyboard and small screens |
+| 9 | Refresh the foundation |
+
+---
+
+## 10. Do the Bug Fixes and the First Five Suggestions
+
+> do the bug fixes and the first five suggestions
+
+**What it does:** Fixes the bugs the review found, then rebuilds the UI around suggestions 1 to 5. Home opens on a Today tab (Overdue, Next 7 days, Top priority, Waiting on others) with the charts on an Insights tab. My Board becomes a status board for tasks. Records open in a side panel where each field saves on its own. The look drops to one accent color, with no glass, tile colors, or animations. Ctrl+K opens one bar to find a record, go to a page, or create a task or an idea.
+
+**Why the two prompts work together:** The first prompt returns a numbered list, so the second can be one line that picks from it. Before building, the model listed the calls it was making (bug fixes ship first, the charts move instead of being deleted, projects and ideas leave the board, the New dialogs stay) so that any of them could be stopped.

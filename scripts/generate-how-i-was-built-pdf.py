@@ -211,7 +211,12 @@ class HowBuiltPDF(FPDF):
         self.ln(2)
 
     def styled_table(self, headers, rows, col_widths, row_height=6, font_size=7.5):
-        """Draw a table, wrapping long cells and repeating the header after a page break."""
+        """Draw a table, wrapping long cells.
+
+        A table that fits on one page is never split: it moves to the next page whole.
+        A longer one continues without a second header row, so the PDF has the same
+        words as the markdown.
+        """
         line_h = 4
         self.set_font("Helvetica", "", font_size)
         wrapped = [
@@ -234,14 +239,15 @@ class HowBuiltPDF(FPDF):
                 self.cell(col_widths[i], row_height + 1, sanitize_text(h), border=0, align="C", fill=True)
             self.ln()
 
-        if self.will_page_break(row_height + 1 + heights[0]):
+        total = row_height + 1 + sum(heights)
+        page_room = self.h - self.t_margin - self.b_margin - 12
+        if self.will_page_break(total if total <= page_room else row_height + 1 + heights[0]):
             self.add_page()
         draw_header()
         for r_idx, cells in enumerate(wrapped):
             height = heights[r_idx]
             if self.will_page_break(height):
                 self.add_page()
-                draw_header()
             self.set_font("Helvetica", "", font_size)
             self.set_text_color(*DARK)
             self.set_fill_color(*(ROW_ALT if r_idx % 2 == 0 else ROW_WHT))
@@ -325,18 +331,16 @@ def build_pdf():
     pdf.section_title("The Short Version")
 
     pdf.body_text(
-        "My Work is a React single-page application built almost entirely through conversations "
-        "with Claude Code. The human (O'G) provided direction, design taste, and Dataverse domain "
-        "knowledge. Claude wrote the code, built the components, and iterated on the design. The "
-        "result is an internal business tool that manages customer data in Microsoft Dataverse "
-        "with a custom UI, dark/light theming, and an embedded Copilot Studio AI assistant."
+        "My Work is a React single-page application built almost entirely through "
+        "conversations with Claude Code. The human (O'G) provided direction, design taste, "
+        "and Dataverse domain knowledge. Claude wrote the code, built the components, and "
+        "iterated on the design. The result is an internal business tool that manages "
+        "customer data in Microsoft Dataverse with a custom UI, dark/light theming, and an "
+        "embedded Copilot Studio AI assistant."
     )
-
-    pdf.callout_box(
-        "Bottom Line",
-        "One person + one AI coding assistant = a production React app with 7 entity pages, "
-        "a feature-rich dashboard, notes with attachments, dark/light theming, Azure AD auth, "
-        "and an embedded AI chat widget. No team. No sprints. Just conversations."
+    pdf.body_text(
+        "In December 2026 a newer Claude model reviewed the finished app, fixed a set of "
+        "bugs, and redesigned how it looks and works. That round is Phase 16."
     )
 
     # ====================================================================
@@ -346,30 +350,30 @@ def build_pdf():
 
     pdf.subsection_title("Why React + Dataverse?")
     pdf.body_text(
-        "O'G is a Microsoft technical seller. The data already lived in Dataverse (accounts, "
-        "contacts, tasks, ideas, impacts, projects, meeting summaries). The question was: build a "
-        "custom front-end that's cleaner and more opinionated than a model-driven app, or keep "
-        "using the out-of-the-box experience?"
+        "O'G is a Microsoft technical seller. The data already lived in Dataverse "
+        "(accounts, contacts, tasks, ideas, impacts, projects, meeting summaries). The "
+        "question was: build a custom front-end that's cleaner and more opinionated than a "
+        "model-driven app, or keep using the out-of-the-box experience?"
     )
     pdf.body_text(
-        "The answer: build a custom React SPA. It serves double duty -- a real daily-driver tool "
-        "and a reference architecture for enterprise customers evaluating React + Dataverse + "
-        "Azure Static Web Apps."
+        "The answer: build a custom React SPA. It serves double duty -- a real daily-driver "
+        "tool and a reference architecture for enterprise customers evaluating React + "
+        "Dataverse + Azure Static Web Apps."
     )
 
     pdf.subsection_title("Why Fluent UI v9?")
     pdf.body_text(
-        "Microsoft's own design system. Consistent with the platform story, and the DataGrid "
-        "component handles the tabular data patterns well. The entire app uses Fluent UI "
-        "components -- no mixing of component libraries."
+        "Microsoft's own design system. Consistent with the platform story, and the "
+        "DataGrid component handles the tabular data patterns well. The entire app uses "
+        "Fluent UI components -- no mixing of component libraries."
     )
 
     pdf.subsection_title("Why Azure Static Web Apps?")
     pdf.body_text(
         "Zero server management, global CDN, automatic SSL, SPA routing built in. For a "
-        "client-side-only app that talks directly to Dataverse, there's no need for a backend "
-        "server. The app originally had its own Static Web App; it now ships inside the og-portal "
-        "site (see Phase 15)."
+        "client-side-only app that talks directly to Dataverse, there's no need for a "
+        "backend server. The app originally had its own Static Web App; it now ships inside "
+        "the og-portal site (see Phase 15)."
     )
 
     # ====================================================================
@@ -377,6 +381,13 @@ def build_pdf():
     # ====================================================================
     pdf.section_title("How It Was Built")
 
+    pdf.body_text(
+        "Each phase is written as things stood when it was built. Phase 16 replaced a good "
+        "part of phases 2, 3, 4, 7, 8, 10, 11, 13, and 14: the view/edit dialogs, the "
+        "three-column board, the per-page colors, the tile tooltips, the tile color dots, "
+        "and the chart-first home page. Read those phases as history. Phase 16 and the "
+        "other docs describe the app as it is now."
+    )
     pdf.phase_box(
         1, "Foundation",
         "The first conversations established the core architecture:",
@@ -386,12 +397,13 @@ def build_pdf():
             )),
             ("Result:", (
                 "App.tsx with provider hierarchy (MSAL -> Theme -> Fluent -> Router), "
-                "dataverseService.ts with the apiRequest helper, msalConfig.ts with Azure AD settings"
+                "dataverseService.ts with the apiRequest helper, msalConfig.ts with Azure "
+                "AD settings"
             )),
             ("Key decision:", (
-                "Token provider pattern -- TokenProviderSetup gates the entire app until the "
-                "Dataverse token is ready. Every API call gets a fresh token via the registered "
-                "provider function."
+                "Token provider pattern -- TokenProviderSetup gates the entire app until "
+                "the Dataverse token is ready. Every API call gets a fresh token via the "
+                "registered provider function."
             )),
         ],
     )
@@ -401,16 +413,17 @@ def build_pdf():
         "Each entity page followed the same pattern, built one at a time:",
         [
             ("Prompt pattern:", (
-                '"Add a Tasks page with DataGrid showing all action items, with create/edit/view '
-                'dialogs"'
+                '"Add a Tasks page with DataGrid showing all action items, with '
+                'create/edit/view dialogs"'
             )),
             ("Result:", (
-                "7 entity pages (Accounts, Contacts, Tasks, Ideas, Projects, Impacts, Meeting "
-                "Summaries) all following the same conventions"
+                "7 entity pages (Accounts, Contacts, Tasks, Ideas, Projects, Impacts, "
+                "Meeting Summaries) all following the same conventions"
             )),
             ("Key decision:", (
-                "Inline edit pattern -- view dialogs double as edit dialogs via an isEditing toggle. "
-                "No separate edit page or modal. This kept the code simple and the UX fast."
+                "Inline edit pattern -- view dialogs double as edit dialogs via an "
+                "isEditing toggle. No separate edit page or modal. This kept the code "
+                "simple and the UX fast."
             )),
         ],
     )
@@ -423,20 +436,23 @@ def build_pdf():
                 "Simple card grid with counts"
             )),
             ("Evolved to:", (
-                "Quick create bar + parking lot strip + projects strip + work tile grid + right "
-                "sidebar with tabbed Ideas and Pinned Notes, then reorganized into a four-column "
-                "kanban layout (Parking Lot | Work | Projects | Ideas). Later renamed from "
-                '"Dashboard" to "My Board" (/board) when a new analytics dashboard was added as the '
-                "home page."
+                "Quick create bar + parking lot strip + projects strip + work tile grid + "
+                "right sidebar with tabbed Ideas and Pinned Notes, then reorganized into a "
+                "four-column kanban layout (Parking Lot | Work | Projects | Ideas). Later "
+                'renamed from "Dashboard" to "My Board" (/board) when a new analytics '
+                "dashboard was added as the home page."
             )),
             ("Key decisions:", [
-                "Inline view/edit dialogs on the board (clicking an action item, idea, or project "
-                "opens its full dialog without navigating away)",
+                "Inline view/edit dialogs on the board (clicking an action item, idea, or "
+                "project opens its full dialog without navigating away)",
                 "Parking lot for bookmarking (localStorage, max 5 items)",
-                "Tile-based layout instead of lists (160px tiles for strips, 3-per-row grid for work)",
-                "Ideas moved from a main-area strip to a tabbed right sidebar (alongside pinned "
-                "notes) for better use of space, then later to its own dedicated column",
-                "Projects strip added to the main area, giving projects first-class board visibility",
+                "Tile-based layout instead of lists (160px tiles for strips, 3-per-row grid "
+                "for work)",
+                "Ideas moved from a main-area strip to a tabbed right sidebar (alongside "
+                "pinned notes) for better use of space, then later to its own dedicated "
+                "column",
+                "Projects strip added to the main area, giving projects first-class board "
+                "visibility",
             ]),
         ],
     )
@@ -449,14 +465,14 @@ def build_pdf():
                 "Default Fluent UI theming (Microsoft blue)"
             )),
             ("Evolved to:", (
-                "Custom ogBrand palette based on #4a9eff, Inter font everywhere, subtle 1px borders "
-                "over shadows, lowercase monospace section headers, accent-colored DataGrid left "
-                "borders"
+                "Custom ogBrand palette based on #4a9eff, Inter font everywhere, subtle 1px "
+                "borders over shadows, lowercase monospace section headers, accent-colored "
+                "DataGrid left borders"
             )),
             ("Key decisions:", [
                 "Dark theme as the primary experience (#0a0c10 background)",
-                "Each entity type gets its own accent color (red for tasks, purple for ideas, amber "
-                "for impacts, etc.)",
+                "Each entity type gets its own accent color (red for tasks, purple for "
+                "ideas, amber for impacts, etc.)",
                 "Cards: 8px radius, 1px border, no box shadow, hover = bg color change (no "
                 "translateY)",
             ]),
@@ -468,16 +484,18 @@ def build_pdf():
         "Adding the AI assistant:",
         [
             ("Prompt pattern:", (
-                '"Add a floating chat widget connected to Copilot Studio via Direct Line with SSO"'
+                '"Add a floating chat widget connected to Copilot Studio via Direct Line '
+                'with SSO"'
             )),
             ("Result:", (
-                "CopilotChat.tsx with Bot Framework Web Chat, SSO token exchange middleware, rocket "
-                "icon button"
+                "CopilotChat.tsx with Bot Framework Web Chat, SSO token exchange "
+                "middleware, rocket icon button"
             )),
             ("Key decisions:", [
                 "Rocket icon as the chat trigger (matches the favicon)",
                 "SSO token exchange so users never see a sign-in card",
-                "Direct Line secret in .env (build-time), exchanged for conversation token at runtime",
+                "Direct Line secret in .env (build-time), exchanged for conversation token "
+                "at runtime",
             ]),
         ],
     )
@@ -487,15 +505,15 @@ def build_pdf():
         "The NotesTimeline component:",
         [
             ("Prompt pattern:", (
-                '"Add a notes timeline to accounts, tasks, ideas, and projects with file attachments '
-                'and pinning"'
+                '"Add a notes timeline to accounts, tasks, ideas, and projects with file '
+                'attachments and pinning"'
             )),
             ("Result:", (
                 "Shared NotesTimeline component with add/delete/pin/download capabilities"
             )),
             ("Key decision:", (
-                "Polymorphic annotations table in Dataverse -- one table handles notes for all entity "
-                "types via the objectid lookup"
+                "Polymorphic annotations table in Dataverse -- one table handles notes for "
+                "all entity types via the objectid lookup"
             )),
         ],
     )
@@ -505,21 +523,21 @@ def build_pdf():
         "Adding discoverability to the compact dashboard tiles:",
         [
             ("Prompt pattern:", (
-                '"Add Fluent UI Tooltip components on all dashboard tiles so hovering shows the full '
-                'record details"'
+                '"Add Fluent UI Tooltip components on all dashboard tiles so hovering shows '
+                'the full record details"'
             )),
             ("Result:", (
-                "All work, project, and parking lot tiles wrapped with Fluent UI Tooltip (withArrow, "
-                "showDelay={400}). Each tooltip shows the full details that get truncated on the "
-                "small tile."
+                "All work, project, and parking lot tiles wrapped with Fluent UI Tooltip "
+                "(withArrow, showDelay={400}). Each tooltip shows the full details that get "
+                "truncated on the small tile."
             )),
             ("Key decisions:", [
-                "Work tile tooltips show name, description (4-line clamp), date, account, status, and "
-                "priority",
+                "Work tile tooltips show name, description (4-line clamp), date, account, "
+                "status, and priority",
                 "Project tile tooltips show name, description, and account",
                 "Parking lot tile tooltips show name and entity type",
-                'Positioning varies: "above" for work tiles, "below" for projects and parking lot to '
-                "avoid overlapping content above/below",
+                'Positioning varies: "above" for work tiles, "below" for projects and '
+                "parking lot to avoid overlapping content above/below",
                 "400ms delay prevents tooltips from firing on casual mouse movement",
             ]),
         ],
@@ -533,22 +551,24 @@ def build_pdf():
                 '"Add status pill badges to dashboard work tiles and reorder priority dropdowns"'
             )),
             ("Result:", (
-                "Work tiles now show a colored status pill badge at bottom-right (Pondering, In "
-                "Progress, Pending Comm., On Hold, Wrapping Up) using the same <span> "
-                "renderBadge-style pills as entity page DataGrids. Top Priority and Overdue "
-                "indicators were also converted from Fluent UI Badge components to the same pill "
-                "style for visual consistency. A taskPriorityOrder array was added to types/index.ts "
-                "to control dropdown display order across the app."
+                "Work tiles now show a colored status pill badge at bottom-right "
+                "(Pondering, In Progress, Pending Comm., On Hold, Wrapping Up) using the "
+                "same <span> renderBadge-style pills as entity page DataGrids. Top Priority "
+                "and Overdue indicators were also converted from Fluent UI Badge components "
+                "to the same pill style for visual consistency. A taskPriorityOrder array "
+                "was added to types/index.ts to control dropdown display order across the "
+                "app."
             )),
             ("Key decisions:", [
                 "Status badges use short labels (statusShortLabels) and matching colors "
                 "(statusColors) defined in Dashboard.tsx",
-                "All pill badges (status, Top Priority, Overdue) now use the same consistent <span> "
-                "style: semi-transparent colored background, 9px font, 4px border-radius",
-                "Priority dropdown order changed to ascending severity: Low, Eh, High, Top Priority "
-                "(top priority moved to last/bottom position instead of third)",
-                "taskPriorityOrder array is the single source of truth for dropdown order, used by "
-                "Tasks, Dashboard, Accounts, and Personal pages",
+                "All pill badges (status, Top Priority, Overdue) now use the same "
+                "consistent <span> style: semi-transparent colored background, 9px font, "
+                "4px border-radius",
+                "Priority dropdown order changed to ascending severity: Low, Eh, High, Top "
+                "Priority (top priority moved to last/bottom position instead of third)",
+                "taskPriorityOrder array is the single source of truth for dropdown order, "
+                "used by Tasks, Dashboard, Accounts, and Personal pages",
             ]),
         ],
     )
@@ -558,24 +578,25 @@ def build_pdf():
         "Improving page flexibility and chat UX:",
         [
             ("Prompt pattern:", (
-                '"Add list/tile view toggle to Tasks and Personal pages, and a reset button to '
-                'Copilot chat"'
+                '"Add list/tile view toggle to Tasks and Personal pages, and a reset button '
+                'to Copilot chat"'
             )),
             ("Result:", (
-                "Tasks page now has a toolbar toggle switching between DataGrid (list) and 220px tile "
-                "cards. Personal page got a page header, search box, and its own list/tile toggle "
-                "(DataGrid with cyan border vs. tile grid). CopilotChat gained a reset/clear button "
-                "(ArrowReset24Regular icon) in the chat header that tears down the Direct Line "
-                "connection and starts a fresh conversation. Dashboard right sidebar font sizes "
-                "normalized to 11px."
+                "Tasks page now has a toolbar toggle switching between DataGrid (list) and "
+                "220px tile cards. Personal page got a page header, search box, and its own "
+                "list/tile toggle (DataGrid with cyan border vs. tile grid). CopilotChat "
+                "gained a reset/clear button (ArrowReset24Regular icon) in the chat header "
+                "that tears down the Direct Line connection and starts a fresh "
+                "conversation. Dashboard right sidebar font sizes normalized to 11px."
             )),
             ("Key decisions:", [
                 "View mode preferences persisted to localStorage (og-tasks-view-mode, "
-                "og-personal-view-mode) so users keep their preferred layout across sessions",
-                "Tasks defaults to list, Personal defaults to tiles -- matching each page's primary "
-                "use case",
-                "Chat reset fully tears down and rebuilds the Direct Line connection rather than just "
-                "clearing messages, ensuring a clean state",
+                "og-personal-view-mode) so users keep their preferred layout across "
+                "sessions",
+                "Tasks defaults to list, Personal defaults to tiles -- matching each page's "
+                "primary use case",
+                "Chat reset fully tears down and rebuilds the Direct Line connection rather "
+                "than just clearing messages, ensuring a clean state",
             ]),
         ],
     )
@@ -585,25 +606,26 @@ def build_pdf():
         "Expanding interactivity across the app:",
         [
             ("Prompt pattern:", (
-                '"Add list/tile view toggle to all entity pages, drag-and-drop on the dashboard, and '
-                'a work/personal toggle on the work column"'
+                '"Add list/tile view toggle to all entity pages, drag-and-drop on the '
+                'dashboard, and a work/personal toggle on the work column"'
             )),
             ("Result:", (
-                "All 8 entity pages (Tasks, Personal, Ideas, Projects, Contacts, Impacts, Accounts, "
-                "Meeting Summaries) now have a list/tile view toggle in the toolbar switching between "
-                "DataGrid and 220px tile cards. Dashboard columns support drag-and-drop: items can be "
-                "dragged from Work/Projects/Ideas into the Parking Lot, and items within any column "
-                "can be reordered. A w/p toggle in the Work column header switches between work and "
-                "personal action items."
+                "All 8 entity pages (Tasks, Personal, Ideas, Projects, Contacts, Impacts, "
+                "Accounts, Meeting Summaries) now have a list/tile view toggle in the "
+                "toolbar switching between DataGrid and 220px tile cards. Dashboard columns "
+                "support drag-and-drop: items can be dragged from Work/Projects/Ideas into "
+                "the Parking Lot, and items within any column can be reordered. A w/p "
+                "toggle in the Work column header switches between work and personal action "
+                "items."
             )),
             ("Key decisions:", [
-                "View preference persisted to localStorage per page so each page remembers the user's "
-                "choice independently",
+                "View preference persisted to localStorage per page so each page remembers "
+                "the user's choice independently",
                 "Drag-and-drop uses HTML5 drag events for zero-dependency implementation",
-                "Custom column ordering persisted to localStorage so reordering survives page "
-                "refreshes",
-                "Work/personal toggle is a small inline button in the column header rather than a "
-                "dropdown, keeping the dashboard compact",
+                "Custom column ordering persisted to localStorage so reordering survives "
+                "page refreshes",
+                "Work/personal toggle is a small inline button in the column header rather "
+                "than a dropdown, keeping the dashboard compact",
             ]),
         ],
     )
@@ -613,30 +635,32 @@ def build_pdf():
         "Adding visual priority to tiles and expanding entity relationships:",
         [
             ("Prompt pattern:", (
-                '"Add colored priority dots to tiles that update Dataverse priority on click, plus '
-                'new fields for ideas (priority, project) and meeting summaries (project)"'
+                '"Add colored priority dots to tiles that update Dataverse priority on '
+                "click, plus new fields for ideas (priority, project) and meeting summaries "
+                '(project)"'
             )),
             ("Result:", (
-                "New TileColorPicker component renders 4 colored dots + clear button on tile hover "
-                "(top-right corner). Two operational modes: priority-driven (Tasks, Ideas, Personal "
-                "-- writes tdvsp_priority to Dataverse) and localStorage-driven (Projects, Parking "
-                "Lot -- visual-only via og-tile-colors). Ideas gained tdvsp_priority (choice) and "
-                "tdvsp_Project (project lookup) fields. Meeting Summaries gained tdvsp_Project "
-                "(project lookup). All new fields wired through types, service layer, OData queries, "
-                "and new/edit/view forms. docs/SESSION-PROMPTS.md added as a reusable prompt "
-                "collection."
+                "New TileColorPicker component renders 4 colored dots + clear button on "
+                "tile hover (top-right corner). Two operational modes: priority-driven "
+                "(Tasks, Ideas, Personal -- writes tdvsp_priority to Dataverse) and "
+                "localStorage-driven (Projects, Parking Lot -- visual-only via "
+                "og-tile-colors). Ideas gained tdvsp_priority (choice) and tdvsp_Project "
+                "(project lookup) fields. Meeting Summaries gained tdvsp_Project (project "
+                "lookup). All new fields wired through types, service layer, OData queries, "
+                "and new/edit/view forms. docs/SESSION-PROMPTS.md added as a reusable "
+                "prompt collection."
             )),
             ("Key decisions:", [
-                "Tile background tints use semi-transparent RGBA colors (rgba(..., 0.12)) so they "
-                "work in both dark and light themes",
-                "CSS .tile-color-picker rule handles hover visibility (opacity 0 -> 1) rather than "
-                "React state, keeping the component simple",
-                "Priority dots on entity pages (Tasks, Ideas, Personal, Projects) appear on tile "
-                "views only, not DataGrid rows",
-                "Color-to-priority mapping in tileColors.ts is the single source of truth for both "
-                "directions (color->priority and priority->color)",
-                "Pages without tile colors (Accounts, Contacts, Impacts, MeetingSummaries) were "
-                "intentionally excluded -- they don't have a natural priority concept",
+                "Tile background tints use semi-transparent RGBA colors (rgba(..., 0.12)) "
+                "so they work in both dark and light themes",
+                "CSS .tile-color-picker rule handles hover visibility (opacity 0 -> 1) "
+                "rather than React state, keeping the component simple",
+                "Priority dots on entity pages (Tasks, Ideas, Personal, Projects) appear on "
+                "tile views only, not DataGrid rows",
+                "Color-to-priority mapping in tileColors.ts is the single source of truth "
+                "for both directions (color->priority and priority->color)",
+                "Pages without tile colors (Accounts, Contacts, Impacts, MeetingSummaries) "
+                "were intentionally excluded -- they don't have a natural priority concept",
             ]),
         ],
     )
@@ -646,29 +670,32 @@ def build_pdf():
         "Adding a third task type and reorganizing navigation:",
         [
             ("Prompt pattern:", (
-                '"Add Learning as a third task type, reorganize the sidebar, rename summaries to '
-                'meetings"'
+                '"Add Learning as a third task type, reorganize the sidebar, rename '
+                'summaries to meetings"'
             )),
             ("Result:", (
                 "New Learning task type (468510002) added to types, Tasks page filter "
-                "(Work/Personal/Learning/All), and Dashboard work column (w/p/l toggle). Sidebar "
-                "reorganized: personal moved before ideas in the activity section, summaries renamed "
-                'to "meetings" and moved from core to activity section. All UI labels updated from '
-                '"summaries" to "meetings" (MeetingSummaries page header, search placeholder, '
-                "dialogs, Accounts view dialog, Dashboard quick create/dialogs). Dashboard quick "
-                "create bar now has separate task/personal/learning buttons that pre-set the task "
-                'type, plus a "meeting" button replacing "summary". Work filter changed from !== '
+                "(Work/Personal/Learning/All), and Dashboard work column (w/p/l toggle). "
+                "Sidebar reorganized: personal moved before ideas in the activity section, "
+                'summaries renamed to "meetings" and moved from core to activity section. '
+                'All UI labels updated from "summaries" to "meetings" (MeetingSummaries '
+                "page header, search placeholder, dialogs, Accounts view dialog, Dashboard "
+                "quick create/dialogs). Dashboard quick create bar now has separate "
+                "task/personal/learning buttons that pre-set the task type, plus a "
+                '"meeting" button replacing "summary". Work filter changed from !== '
                 "personal to === work to correctly exclude learning items."
             )),
             ("Key decisions:", [
                 "Three dedicated quick create buttons (task/personal/learning) pre-set the "
-                "tdvsp_tasktype field instead of requiring users to pick from a dropdown in the form",
-                "Dashboard work column accent color changes dynamically: red for work, cyan for "
-                "personal, purple for learning",
-                "HatGraduation icon chosen for learning to distinguish it visually from work "
-                "(Briefcase) and personal (Home)",
-                '"Meetings" label is more intuitive than "summaries" for the sidebar -- the page '
-                "component filename (MeetingSummaries.tsx) stays unchanged to avoid refactoring churn",
+                "tdvsp_tasktype field instead of requiring users to pick from a dropdown in "
+                "the form",
+                "Dashboard work column accent color changes dynamically: red for work, cyan "
+                "for personal, purple for learning",
+                "HatGraduation icon chosen for learning to distinguish it visually from "
+                "work (Briefcase) and personal (Home)",
+                '"Meetings" label is more intuitive than "summaries" for the sidebar -- the '
+                "page component filename (MeetingSummaries.tsx) stays unchanged to avoid "
+                "refactoring churn",
             ]),
         ],
     )
@@ -678,34 +705,36 @@ def build_pdf():
         "Splitting the home page into an analytics dashboard and a separate kanban board:",
         [
             ("Prompt pattern:", (
-                '"Create an analytics/insights dashboard as the new home page, move the existing '
-                'kanban-style dashboard to /board as My Board"'
+                '"Create an analytics/insights dashboard as the new home page, move the '
+                'existing kanban-style dashboard to /board as My Board"'
             )),
             ("Result:", (
-                "New Dashboard.tsx at / renders KPI cards (Total Items, Completion Rate, In Progress, "
-                "High/Top Priority), SVG donut chart for status breakdown, horizontal bar charts for "
-                "priority distribution and items by account, and a stacked bar + individual bars for "
-                "task types. All data computed client-side from getActionItems(). Quick create bar "
-                "buttons now navigate to entity pages with ?new=true instead of opening inline "
-                "dialogs. Previous Dashboard component renamed to MyBoard (exported from MyBoard.tsx) "
-                "at /board, retaining the 4-column layout, inline quick-create dialogs, "
-                "drag-and-drop, parking lot, and inline view/edit dialogs. Sidebar reorganized with a "
-                'new "insights" section containing "dashboard" (Home icon, /) and "my board" (Grid '
-                "icon, /board). CSS additions: @keyframes dashCardIn for card entrance animations "
-                "with staggered delays, and dash-bg class for a subtle dot-grid background pattern."
+                "New Dashboard.tsx at / renders KPI cards (Total Items, Completion Rate, In "
+                "Progress, High/Top Priority), SVG donut chart for status breakdown, "
+                "horizontal bar charts for priority distribution and items by account, and "
+                "a stacked bar + individual bars for task types. All data computed "
+                "client-side from getActionItems(). Quick create bar buttons now navigate "
+                "to entity pages with ?new=true instead of opening inline dialogs. Previous "
+                "Dashboard component renamed to MyBoard (exported from MyBoard.tsx) at "
+                "/board, retaining the 4-column layout, inline quick-create dialogs, "
+                "drag-and-drop, parking lot, and inline view/edit dialogs. Sidebar "
+                'reorganized with a new "insights" section containing "dashboard" (Home '
+                'icon, /) and "my board" (Grid icon, /board). CSS additions: @keyframes '
+                "dashCardIn for card entrance animations with staggered delays, and dash-bg "
+                "class for a subtle dot-grid background pattern."
             )),
             ("Key decisions:", [
-                "Pure SVG donut chart (no charting library) keeps the dependency footprint at zero -- "
-                "the ring segments are <circle> elements with strokeDasharray/strokeDashoffset "
-                "animations",
-                "Dashboard quick create buttons navigate rather than open inline dialogs, keeping the "
-                "analytics page read-only and simple",
-                "My Board retains all the inline quick-create, drag-and-drop, and view/edit dialog "
-                "functionality from the original dashboard",
-                'Sidebar width increased from 168px to 188px to accommodate the new "insights" '
-                "section label",
-                "Card entrance animation is subtle (6px translateY fade-in, 0.3s) with staggered "
-                "delays up to 0.16s to avoid feeling sluggish",
+                "Pure SVG donut chart (no charting library) keeps the dependency footprint "
+                "at zero -- the ring segments are <circle> elements with "
+                "strokeDasharray/strokeDashoffset animations",
+                "Dashboard quick create buttons navigate rather than open inline dialogs, "
+                "keeping the analytics page read-only and simple",
+                "My Board retains all the inline quick-create, drag-and-drop, and view/edit "
+                "dialog functionality from the original dashboard",
+                "Sidebar width increased from 168px to 188px to accommodate the new "
+                '"insights" section label',
+                "Card entrance animation is subtle (6px translateY fade-in, 0.3s) with "
+                "staggered delays up to 0.16s to avoid feeling sluggish",
             ]),
         ],
     )
@@ -715,41 +744,45 @@ def build_pdf():
         "Refining the My Board layout and adding data filtering capabilities:",
         [
             ("Prompt pattern:", (
-                '"Add project deactivate/park buttons, all-tasks filter, change personal icon to '
-                "Sparkle, convert parking lot from column to horizontal bar, add active/inactive "
-                'toggle per board column"'
+                '"Add project deactivate/park buttons, all-tasks filter, change personal '
+                "icon to Sparkle, convert parking lot from column to horizontal bar, add "
+                'active/inactive toggle per board column"'
             )),
             ("Result:", (
-                "Five interconnected changes to the board experience. (1) Projects column tiles now "
-                "have deactivate (trash) and park (car) action buttons, matching the pattern used by "
-                "work items and ideas. deactivateProject imported and wired into the confirmation "
-                'dialog handler. (2) The w/p/l toggle gained an "a" (all) option showing all task '
-                "types combined, with blue #4a9eff accent, CheckboxChecked24Filled icon, and its own "
-                "localStorage ordering key og-dash-all-order. (3) The Personal icon changed from "
-                "Home24Filled/Home20Regular to Sparkle24Filled/Sparkle20Regular across all files: "
-                "AppShell (sidebar + page icon), MyBoard (column header + quick create), Dashboard "
-                "(task type icon + quick create), and Personal (page header). (4) The Parking Lot was "
-                "converted from a vertical column (the leftmost of 4) to a horizontal collapsible bar "
-                "spanning above the remaining 3 columns, with 200px-wide tiles flowing horizontally, "
-                "a chevron toggle persisted to localStorage (og-board-parking-collapsed), and "
-                "auto-expand on drag-over when collapsed. The board layout changed from 4 columns to "
-                "3. (5) Each board column header gained an A/I toggle pill for switching between "
-                "active (statecode eq 0) and inactive (statecode eq 1) records. The service functions "
-                "getActionItems, getIdeas, and getProjects now accept an optional statecode parameter "
-                "defaulting to 0, so all other pages are unaffected."
+                "Five interconnected changes to the board experience. (1) Projects column "
+                "tiles now have deactivate (trash) and park (car) action buttons, matching "
+                "the pattern used by work items and ideas. deactivateProject imported and "
+                "wired into the confirmation dialog handler. (2) The w/p/l toggle gained an "
+                '"a" (all) option showing all task types combined, with blue #4a9eff '
+                "accent, CheckboxChecked24Filled icon, and its own localStorage ordering "
+                "key og-dash-all-order. (3) The Personal icon changed from "
+                "Home24Filled/Home20Regular to Sparkle24Filled/Sparkle20Regular across all "
+                "files: AppShell (sidebar + page icon), MyBoard (column header + quick "
+                "create), Dashboard (task type icon + quick create), and Personal (page "
+                "header). (4) The Parking Lot was converted from a vertical column (the "
+                "leftmost of 4) to a horizontal collapsible bar spanning above the "
+                "remaining 3 columns, with 200px-wide tiles flowing horizontally, a chevron "
+                "toggle persisted to localStorage (og-board-parking-collapsed), and "
+                "auto-expand on drag-over when collapsed. The board layout changed from 4 "
+                "columns to 3. (5) Each board column header gained an A/I toggle pill for "
+                "switching between active (statecode eq 0) and inactive (statecode eq 1) "
+                "records. The service functions getActionItems, getIdeas, and getProjects "
+                "now accept an optional statecode parameter defaulting to 0, so all other "
+                "pages are unaffected."
             )),
             ("Key decisions:", [
-                "Parking lot as a horizontal bar saves horizontal space and gives more room to the "
-                "three content columns. The collapsible design lets users hide it when not needed.",
-                'The "all" filter addresses the use case of wanting to see every task regardless of '
-                "type, useful for a quick scan of everything outstanding.",
-                "Sparkle icon for personal items provides better visual distinction from Dashboard's "
-                "Home icon, which was previously used for both.",
-                "The A/I inactive toggle is column-local state (not global), so you can view inactive "
-                "projects while keeping work items on active, useful for reviewing what's been "
-                "completed.",
-                "Service function statecode parameter defaults to 0, meaning zero changes needed on "
-                "entity pages that already call these functions.",
+                "Parking lot as a horizontal bar saves horizontal space and gives more room "
+                "to the three content columns. The collapsible design lets users hide it "
+                "when not needed.",
+                'The "all" filter addresses the use case of wanting to see every task '
+                "regardless of type, useful for a quick scan of everything outstanding.",
+                "Sparkle icon for personal items provides better visual distinction from "
+                "Dashboard's Home icon, which was previously used for both.",
+                "The A/I inactive toggle is column-local state (not global), so you can "
+                "view inactive projects while keeping work items on active, useful for "
+                "reviewing what's been completed.",
+                "Service function statecode parameter defaults to 0, meaning zero changes "
+                "needed on entity pages that already call these functions.",
             ]),
         ],
     )
@@ -759,25 +792,131 @@ def build_pdf():
         "In April 2026, My Work moved from its own Static Web App to a path on the portal site:",
         [
             ("Prompt pattern:", (
-                '"Combine the sites into one at ohgeesolutions.com, with og-portal as the main site"'
+                '"Combine the sites into one at ohgeesolutions.com, with og-portal as the '
+                'main site"'
             )),
             ("Result:", (
-                "My Work is served at /work/ on the portal. This repo stays the source, and its "
-                "compiled build is copied into og-portal, which deploys it. The old Static Web App is "
-                "parked for rollback."
+                "My Work is served at /work/ on the portal. This repo stays the source, and "
+                "its compiled build is copied into og-portal, which deploys it. The old "
+                "Static Web App is parked for rollback."
             )),
             ("Key decisions:", [
-                "Copy the build instead of merging the repos, so a problem in My Work doesn't break a "
-                "portal deploy.",
-                "Switch from BrowserRouter to HashRouter. A Static Web App allows only one fallback "
-                "page, and the portal already uses it. The cost is a # in the URLs.",
+                "Copy the build instead of merging the repos, so a problem in My Work "
+                "doesn't break a portal deploy.",
+                "Switch from BrowserRouter to HashRouter. A Static Web App allows only one "
+                "fallback page, and the portal already uses it. The cost is a # in the "
+                "URLs.",
                 "Leave /work/* out of the portal's sign-in, so users sign in once, through MSAL.",
             ]),
             ("Lesson:", (
-                "The MSAL redirect URI has to include /work/. With only the site origin, sign-in "
-                "returned to the portal home page, where MSAL isn't loaded, and users looped back to "
-                "the login page."
+                "The MSAL redirect URI has to include /work/. With only the site origin, "
+                "sign-in returned to the portal home page, where MSAL isn't loaded, and "
+                "users looped back to the login page."
             )),
+        ],
+    )
+
+    pdf.phase_box(
+        16, "Review, Bug Fixes & Redesign",
+        "In December 2026 a newer Claude model was asked to look at the whole app before "
+        "changing anything:",
+        [
+            ("Prompt pattern:", (
+                '"check out this app. it was built using an older model and i want to make '
+                "it more modern and improve the ux. ... what are your top 5-10 suggestions "
+                'on how to make this app better?" and then "do the bug fixes and the first '
+                'five suggestions"'
+            )),
+            ("Result:", (
+                "The review read the code and used the live app, then came back with a "
+                "short list of bugs and nine suggestions, biggest UX wins first. O'G chose "
+                "the bug fixes and the first five suggestions. The bug fixes went out "
+                "first, on their own. The five suggestions were then built together as one "
+                "redesign: Home, the board, the side panel, the look, and the Ctrl+K bar. "
+                "Suggestions 6 to 9 were left for a later round."
+            )),
+            ("The nine suggestions:", [
+                "(1) Open on what's next, not charts. Lead with overdue, due this week, top "
+                "priority, and waiting on others.",
+                "(2) Make the board a real board. Its columns were Work, Projects, and "
+                "Ideas, so dragging could not change a task's status.",
+                "(3) Edit in place. Changing anything took open, Edit, change, Save in a dialog.",
+                "(4) Calm the look. One accent color, larger text, and plain labels in "
+                "place of single letters and icons.",
+                "(5) One search-and-create bar on Ctrl+K. There was no search across "
+                "records and there were no shortcuts.",
+                "(6) Fix the chat: the Direct Line secret ships in the bundle, and the chat "
+                "code is about half of the download even when the chat is never opened.",
+                "(7) Make data feel instant and safe: every page refetches behind a "
+                "spinner, lists stop at 100 records, a failed load looks like an empty "
+                "list, and a deactivated record can't be restored in the app.",
+                "(8) Keyboard and small screens.",
+                "(9) Refresh the foundation: Create React App is retired, and there are no "
+                "tests and no automated deploy.",
+            ]),
+            ("Bug fixes:", [
+                "The sign-in logo was blue on a blue square, so it could not be seen. It is "
+                "now white.",
+                "Completed tasks with an old date showed in red as overdue. Overdue now "
+                "means the date is before today and the task is not complete.",
+                "Date-only columns showed one day early in US time zones. parseDate in "
+                "src/utils/formatDate.ts reads them as the calendar day they name.",
+                "Status, priority, and type names and colors were defined separately on "
+                'each page and disagreed: "Eh" in one place and "Medium" in another, '
+                '"Recognized" for "Pondering", and a different order in the chart. They now '
+                "come from one file, src/utils/taskMeta.ts.",
+                "The floating chat button covered the buttons on the last row of a list. "
+                "Pages now leave room below the last row.",
+                "Found during the redesign: creating an idea or a meeting with a project "
+                "selected failed, because the link was written /tdvsp_Projects(...). It is "
+                "now /tdvsp_projects(...).",
+            ]),
+            ("Key decisions:", [
+                "Home leads with a Today tab: Overdue, Next 7 days, Top priority, Waiting "
+                "on others. The charts were kept and moved to an Insights tab instead of "
+                "being thrown away.",
+                "The board's columns became the six task statuses, so a drag now means "
+                "something: it changes the status, and the change is saved at once.",
+                "A record opens in a side panel, not a dialog. The page stays in view "
+                "behind it, and one panel per record type serves every page, Home, the "
+                "board, the parking lot, and the command bar. Before, each page carried its "
+                "own view/edit dialog and the board carried more copies.",
+                "Every field in the panel saves on its own, so there is no Edit, Save, or "
+                "Cancel. The cost: several edits can't be thrown away together, and Escape "
+                "only undoes the field you are still in. To make that safe, a failed save "
+                "puts the old value back and a message names the field.",
+                "The New dialogs stayed. A record that does not exist yet needs a step "
+                "where you confirm it.",
+                "The command bar replaced both rows of quick-create chips, the one on the "
+                "old dashboard and the one on the board. It also added what the app never "
+                "had: search across every kind of record.",
+                "After a change, the code announces it (notifyDataChanged), and anything "
+                "showing that kind of record reloads quietly (useDataChanged). The list "
+                "behind the panel stays current without the page knowing the panel exists.",
+                "One accent color. Status and priority keep their own colors, always with "
+                "the name beside them, and overdue dates are red. Everything else is "
+                "neutral. Priority names follow Dataverse: Low, Eh, High, Top priority.",
+                "Framer Motion and the glass styles were removed outright, not restyled.",
+            ]),
+            ("Dropped from the board, and why:", [
+                "The Projects and Ideas columns. Projects and ideas have no status, so they "
+                "have no place on a status board. They keep their own pages and can still "
+                "be parked.",
+                'The quick-create chips and their dialogs. Ctrl+K and "Add task" at the top '
+                "of each column do the job.",
+                "Hand-ordering of cards within a column. A column now sorts by priority, "
+                "then date, so its order means the same thing every time. The six saved "
+                "orders in localStorage are no longer read.",
+                "Hover tooltips. Clicking the name opens the whole record in the side panel.",
+                "The one-letter toggles (w p l a, and A I) and the car and trash icons. "
+                'Labelled controls replaced them: a Task type filter, a "Show deactivated" '
+                "switch, and Park and Deactivate in each card's menu.",
+                "The tile color dots. They did two jobs that looked the same: on tasks and "
+                "ideas they set the real priority, and on projects and parked items they "
+                "only stored a color in the browser. Priority is now changed through its "
+                "pill.",
+                "Glass styling and entrance animations, as part of calming the look.",
+            ]),
         ],
     )
 
@@ -789,8 +928,8 @@ def build_pdf():
     pdf.body_text("These emerged through building, not from a design doc:")
     pdf.numbered_item(
         1,
-        "-- Edit in place, create from the dashboard, view details in dialogs. Minimize page "
-        "transitions.",
+        "-- Edit in place, create from anywhere with Ctrl+K, and open a record in a side "
+        "panel over the page you are on. Minimize page transitions.",
         bold_lead="Inline over navigate"
     )
     pdf.numbered_item(
@@ -801,9 +940,9 @@ def build_pdf():
     )
     pdf.numbered_item(
         3,
-        "-- Nav labels, panel titles, section headers. The app has a deliberate lowercase "
-        "aesthetic.",
-        bold_lead="Lowercase everything"
+        "-- Sidebar labels and the page title in the top bar are lowercase. Headings inside "
+        "pages, buttons, and field labels are sentence case.",
+        bold_lead="Lowercase navigation"
     )
     pdf.numbered_item(
         4,
@@ -812,15 +951,28 @@ def build_pdf():
     )
     pdf.numbered_item(
         5,
-        "-- Every save/update/deactivate shows a spinner on the button and disables it. Toast "
-        "notifications on success/error.",
+        "-- New forms and deactivations show a spinner on the button and disable it, with a "
+        'toast on success or error. The side panel shows "Saving..." and then "Saved" in '
+        "its header. A failed save puts the old value back and says so.",
         bold_lead="Save feedback"
+    )
+    pdf.numbered_item(
+        6,
+        "-- Status, priority, and type names, colors, and order are defined once, in "
+        "src/utils/taskMeta.ts. Every page reads them from there.",
+        bold_lead="One definition"
+    )
+    pdf.numbered_item(
+        7,
+        "-- One accent color. Any other color marks a status, a priority, or an overdue "
+        "date, and the name is always shown with it.",
+        bold_lead="Color means something"
     )
 
     # ====================================================================
     # TOOLS USED
     # ====================================================================
-    pdf.section_title("Tools Used")
+    pdf.section_title("Tools Used", keep=100)
 
     pdf.styled_table(
         ["Tool", "Role"],
@@ -838,7 +990,7 @@ def build_pdf():
             ["Bot Framework Web Chat", "Chat widget"],
             ["Inter (Google Fonts)", "Typography"],
         ],
-        [73, 97],
+        [66, 109],
     )
     pdf.ln(3)
 
@@ -849,72 +1001,109 @@ def build_pdf():
 
     pdf.numbered_item(
         1,
-        '"Task Priority" is tdvsp_priority, not tdvsp_taskpriority. An invalid field in $select '
-        "returns a 400 and the whole list appears empty.",
+        '"Task Priority" is tdvsp_priority, not tdvsp_taskpriority. An invalid field in '
+        "$select returns a 400 and the whole list appears empty.",
         bold_lead="Dataverse field names don't match display names."
     )
     pdf.numbered_item(
         2,
-        "Gating the app behind TokenProviderSetup prevents any API call from firing before auth "
-        "is ready. Every call gets a fresh token -- no stale token bugs.",
+        "Gating the app behind TokenProviderSetup prevents any API call from firing before "
+        "auth is ready. Every call gets a fresh token -- no stale token bugs.",
         bold_lead="The token provider pattern is essential."
     )
     pdf.numbered_item(
         3,
-        "One dialog with an isEditing toggle is less code and better UX than separate view/edit "
-        "modes. But you have to reset isEditing and editingId when the dialog closes, or edit "
-        "state leaks between records.",
+        "One dialog with an isEditing toggle is less code and better UX than separate "
+        "view/edit modes. But you have to reset isEditing and editingId when the dialog "
+        "closes, or edit state leaks between records. Phase 16 went one step further and "
+        "removed edit mode: each field saves itself, so there is no edit state left to "
+        "leak.",
         bold_lead="Inline edit is simpler than separate forms."
     )
     pdf.numbered_item(
         4,
-        "This is fine for a single-user tool but wouldn't scale to multi-device. If needed, these "
-        "could be moved to Dataverse user settings.",
-        bold_lead="localStorage features (parking lot, column order) are per-browser."
+        "This is fine for a single-user tool but wouldn't scale to multi-device. If needed, "
+        "these could be moved to Dataverse user settings.",
+        bold_lead="localStorage features (parking lot, view preferences, filters) are per-browser."
     )
     pdf.numbered_item(
         5,
-        "The secret is in the JavaScript bundle. Exchanging it immediately for a conversation "
-        "token limits the exposure, but it's not truly secret. Acceptable for an internal tool.",
+        "The secret is in the JavaScript bundle. Exchanging it immediately for a "
+        "conversation token limits the exposure, but it's not truly secret. Acceptable for "
+        "an internal tool.",
         bold_lead="Direct Line secrets in SPAs are inherently visible."
     )
     pdf.numbered_item(
         6,
         "Getting surface colors, borders, and text contrast right in dark mode takes more "
-        "iteration than light mode. The ogDarkTheme tokens required comprehensive overrides.",
+        "iteration than light mode. The ogDarkTheme tokens required comprehensive "
+        "overrides.",
         bold_lead="Dark theme is harder than light theme."
     )
     pdf.numbered_item(
         7,
-        "Dashboard KPI/chart cards and My Board columns/tiles all use backdrop-filter: blur(14px) "
-        "saturate(140%) layered over --glass-bg. The variables live in src/index.css under "
-        '[data-theme="dark"] and [data-theme="light"], and ThemeContext writes data-theme onto '
-        "<html> in its effect so the glass tokens flip in lockstep with the Fluent theme.",
+        "Dashboard KPI/chart cards and My Board columns/tiles all use backdrop-filter: "
+        "blur(14px) saturate(140%) layered over --glass-bg. The variables live in "
+        'src/index.css under [data-theme="dark"] and [data-theme="light"], and ThemeContext '
+        "writes data-theme onto <html> in its effect so the glass tokens flip in lockstep "
+        "with the Fluent theme. Phase 16 removed the glass styles; the lesson still holds "
+        "for any CSS that has to follow the theme.",
         bold_lead="Glassmorphism needs theme-aware CSS vars, not static rgba."
     )
     pdf.numbered_item(
         8,
-        "Priority distribution, task types, and items-by-account are horizontal <BarChart> with "
-        "per-bar <Cell> colors, LabelList counts, animationDuration={700}, and a glassmorphism "
-        "<Tooltip> (contentStyle reuses --glass-bg-strong). The existing animated SVG donut for "
-        "status breakdown was kept -- swapping it for a Recharts <PieChart> would have been churn "
-        "for no gain.",
-        bold_lead="Recharts for the Dashboard, SVG for the donut."
+        "Priority, task type, and tasks-by-account are horizontal <BarChart> with per-bar "
+        "<Cell> colors and LabelList counts. The SVG ring for status was kept -- swapping "
+        "it for a Recharts <PieChart> would have been churn for no gain. Since Phase 16 the "
+        "charts live on the Insights tab, the bars are not animated, and the tooltip is a "
+        "plain bordered box.",
+        bold_lead="Recharts for the bars, SVG for the ring."
     )
     pdf.numbered_item(
         9,
-        "Wrapping kanban tiles in motion.div broke the native HTML5 drag handlers at compile time "
-        "-- framer-motion narrows those event props to its pan-gesture signature. Fix: annotate "
-        "the handler param as (e: any). Runtime is unchanged because native HTML5 drag fires "
-        "regardless of framer's gesture subscription.",
+        "Wrapping kanban tiles in motion.div broke the native HTML5 drag handlers at "
+        "compile time -- framer-motion narrows those event props to its pan-gesture "
+        "signature. Fix: annotate the handler param as (e: any). Runtime is unchanged "
+        "because native HTML5 drag fires regardless of framer's gesture subscription. Phase "
+        "16 removed Framer Motion, and the board's cards are plain elements with native "
+        "drag handlers again.",
         bold_lead="Framer Motion overrides onDragStart / onDragEnd types."
     )
     pdf.numbered_item(
         10,
         'Adding borderColor: "string" inside a nested :hover selector triggers TS2322: Type '
-        "'string' is not assignable to type 'undefined' when the parent rule uses the border "
-        "long-form. Drop borderColor from :hover and keep just backgroundColor + transform.",
+        "'string' is not assignable to type 'undefined' when the parent rule uses the "
+        "border long-form. Drop borderColor from :hover and keep just backgroundColor + "
+        "transform.",
         bold_lead="Griffel :hover + borderColor quirk."
+    )
+    pdf.numbered_item(
+        11,
+        "Dataverse returns a date-only column as midnight UTC, for example "
+        "2026-04-20T00:00:00Z. new Date() turns that into the evening before in US time "
+        "zones, so every task and impact date showed one day early. Read the value as the "
+        "calendar day it names (parseDate in formatDate.ts), compare it with the start of "
+        'the local day, and write "today" as the local date, not the UTC date.',
+        bold_lead="A date-only column is not a moment in time."
+    )
+    pdf.numbered_item(
+        12,
+        "Status, priority, and type labels and colors were copied into each page, and the "
+        'copies drifted. One page said "Eh" where another said "Medium", one said '
+        '"Recognized" where another said "Pondering", and the chart used its own order. '
+        "They now live in src/utils/taskMeta.ts, and a page that needs one imports it.",
+        bold_lead="Define names and colors in one place."
+    )
+    pdf.numbered_item(
+        13,
+        "Reading the code suggested that /tdvsp_Projects(...) in a lookup binding was "
+        "wrong, and that a lookup could be cleared by sending null. Both were guesses until "
+        "they were tested. A short script created throwaway records, made each call against "
+        "Dataverse, and deleted the records afterwards. The capital-P path returned a 400 "
+        "(\"Resource not found for the segment 'tdvsp_Projects'\"), the lowercase path "
+        "returned a 201, and a null binding cleared the lookup. The fix was then a one-word "
+        'change, and the "None" choice in the side panel was known to work.',
+        bold_lead="Check a suspected bug against the live API before fixing it."
     )
 
     # ====================================================================

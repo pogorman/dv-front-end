@@ -46,9 +46,19 @@ All data is stored in Microsoft Dataverse (formerly Common Data Service). The ap
 
 Records are deactivated (statecode set to 1), not permanently deleted. They're hidden from all lists and views but still exist in Dataverse. Notes/annotations are the exception -- those are actually deleted.
 
+To deactivate a record, click the box icon at the end of its row in list view, or open the record and click **Deactivate** at the top of the side panel. On my board, click **...** on a task card and choose **Deactivate**. A dialog asks you to confirm each time.
+
+### Can I see or restore a deactivated record?
+
+You can see deactivated tasks: switch on **Show deactivated** on my board. They are shown for reference and can't be changed. A deactivated record of any kind opens with a notice that says it can't be changed. My Work has no button to bring a record back; reactivate it in Dataverse.
+
 ### Is there a limit to how many records I can see?
 
-Queries are capped at 100 records (`$top=100`). Pagination is not currently implemented. If you have more than 100 records of a given type, only the first 100 will appear.
+Queries are capped at 100 records (`$top=100`). Pagination is not currently implemented. If you have more than 100 records of a given type, only the first 100 will appear. The same cap applies to Home, my board, and the Search or create box, because they read the same lists.
+
+### Why did dates show one day early, and why were finished tasks marked overdue?
+
+Both were bugs, and both are fixed. A task or impact date is stored as a day with no time, and Dataverse sends it as midnight UTC. The app used to convert that to local time, which in US time zones is the evening before, so every date showed one day early. Dates are now read as the calendar day they name. A task used to show red whenever its date had passed, even when it was complete. Now a date is overdue only when it is before today and the task is not complete.
 
 ### How are file attachments stored?
 
@@ -56,61 +66,131 @@ Files are stored as base64-encoded data in Dataverse's `annotations` table. This
 
 ---
 
-## Dashboard & My Board
+## Home & My Board
 
-### What is the difference between the dashboard and my board?
+### What is the difference between home and my board?
 
-The **dashboard** (`/`) is an analytics page showing KPI cards, charts, and data visualizations computed from your action items. The **my board** (`/board`) is the kanban-style workspace with three columns (Work, Projects, Ideas) and a Parking Lot bar above them, where you manage and interact with individual records. Both are accessible from the "insights" section of the sidebar.
+**Home** (`/`) opens on the tasks that need attention now: overdue, due in the next 7 days, top priority, and waiting on others. Its **Insights** tab has the figures and charts. **My board** (`/board`) shows every active task as a card, in one column for each status, with the Parking Lot bar above the columns. Both are accessible from the "overview" section of the sidebar.
+
+### Where did the dashboard charts go?
+
+They are on the **Insights** tab of Home. Click **Insights** next to **Today**. The four figures and the four charts (status, priority, task type, tasks by account) are all there. They count all of your active tasks, whatever the Task type filter on Today is set to.
+
+### Why does a task show in only one list on Home?
+
+Each open task is listed once, in the first list it fits, in this order: Overdue, Next 7 days, Top priority, Waiting on others. So a top priority task that is overdue shows under Overdue, not under Top priority. A list with nothing in it is left out.
+
+### Why don't I see completed tasks on Home?
+
+The Today tab lists open tasks only. Completed tasks are counted on the Insights tab. To see them, look in the Complete column on my board or on the tasks page.
 
 ### What is the parking lot?
 
-A bookmarking feature on my board. Click the car icon on any item to "park" it for quick access. Up to 5 items can be parked at a time. Parked items are stored in your browser's localStorage -- they're per-browser, not per-user in Dataverse.
+A short list of records you want to keep in view, shown in a bar at the top of my board. Park a record with the **Park** button at the top of its side panel, with **Park** in a task card's **...** menu, or by dragging a task card onto the bar. Up to 5 records can be parked at a time, and they can be of any kind. Parked records are stored in your browser's localStorage -- they're per-browser, not per-user in Dataverse.
 
-### How do I see full details for a board tile?
+### Where are projects and ideas on the board?
 
-Hover over any tile (work, projects, or parking lot) on my board for about half a second. A tooltip with an arrow appears showing the full details that get truncated on the small tile -- name, description, date, account, status, priority (for work tiles) or description and account (for project tiles). You can also click the tile to open the full view/edit dialog.
+They are no longer on the board. My board now shows tasks only, in one column for each status, and status is something only tasks have. Projects and ideas each have their own page in the sidebar: projects under "core" and ideas under "activity". You can still keep one in view: open the project or idea and click **Park**, and it shows in the parking lot at the top of the board.
 
-### What do the colored badges on work tiles mean?
+### How do I change a task's status on my board?
 
-Work tiles show up to two types of colored pill badges. At bottom-left: "Top Priority" (red) if the item is marked top priority, or "Overdue" (amber) if the date has passed. At bottom-right: the current workflow status (Pondering, In Progress, Pending Comm., On Hold, or Wrapping Up) in a matching color.
+Drag its card to another column and drop it. Or click **...** on the card and choose a status under **Move to**. The change is saved straight away. If it can't be saved, the card goes back to its column and a message tells you.
+
+### How do I see full details for a task card?
+
+Click the task name on the card. The task opens in the side panel with every field and its notes. Cards no longer show a tooltip when you hover over them.
+
+### What do the colors on status and priority mean?
+
+Status and priority each show as a small pill: a colored dot and the name. Status colors: Pondering gray, In progress blue, Pending comm. amber, On hold purple, Wrapping up cyan, Complete green. Priority colors: Low gray, Eh blue, High amber, Top priority red. High and Top priority also get a tinted background so they stand out. A date in red is overdue: it is before today and the task is not complete. The name is always shown next to the color, so you never have to go by color alone.
 
 ### Why is the priority dropdown ordered Low, Eh, High, Top Priority?
 
-The dropdown is ordered by ascending severity so the most common choices (lower priority) appear first and the highest priority is a deliberate choice at the bottom. This order is consistent across all pages (Tasks, My Board, Accounts, Personal).
+The dropdown is ordered by ascending severity so the most common choices (lower priority) appear first and the highest priority is a deliberate choice at the bottom. This order is the same in every form: the New dialogs, the side panel, and the Add dialogs on an account. The small menu that opens when you click a priority pill is the other way round, most urgent first, because there you are usually raising a priority.
 
 ### Can I switch between list and tile views?
 
 Yes. All 8 entity pages (Tasks, Personal, Ideas, Projects, Contacts, Impacts, Accounts, Meetings) have a list/tile view toggle in the toolbar. List view shows a DataGrid; tile view shows 220px cards. Your preference for each page is saved to localStorage and persists across sessions.
 
-### How do I reorder items on my board?
+### Can I reorder cards on my board?
 
-Drag and drop. Grab any item within a column and drag it up or down to reorder. Your custom order is saved to localStorage and persists across sessions.
+No. Cards in a column are sorted for you: most urgent priority first, then earliest date. Dragging a card up or down within a column was removed, along with the order it used to save in your browser. To move a task up, raise its priority or bring its date forward. Records in the parking lot can still be dragged into a different order.
 
 ### How do I drag items to the Parking Lot?
 
-Drag an item from the Work, Projects, or Ideas column and drop it onto the Parking Lot bar above the columns. This parks the item for quick access (same as clicking the car icon). The max of 5 parked items still applies.
+Drag a task card from any column and drop it onto the Parking Lot bar above the columns. This parks the task (same as choosing **Park** from the card's **...** menu). If the bar is closed, it opens by itself when you drag a card over it. The max of 5 parked items still applies.
 
 ### How do I see personal action items on my board?
 
-Click the **w/p/l/a toggle** in the Work column header to switch between work (w), personal (p), learning (l), and all (a) action items. The toggle is a small button group next to the column title.
+Use **Task type** at the top of the board and choose **Personal**, or **All** to see every type. The board opens on **Work** and remembers your choice.
 
-### What are the colored dots on tiles?
+### What happened to tile colours?
 
-When you hover over a tile (on my board or on entity page tile views), small colored dots appear in the top-right corner. These let you set a priority/color for the tile. For action items and ideas, selecting a dot updates the Dataverse priority field. For projects and parking lot items, the color is visual-only and stored in your browser's localStorage. Colors: blue = Low, orange = Eh, red = High, dark red = Top Priority. Click the empty circle to clear.
+They were removed. The colored dots that appeared when you hovered over a tile are gone, and tiles are no longer tinted. The dots did two different things that looked the same: on tasks and ideas they changed the real priority in Dataverse, and on projects and parked items they only stored a color in your browser. Priority now has one place: the priority pill, which you click to change. Any priority you set on a task or an idea is still there, because it was saved in Dataverse. Colors you gave to projects or parked items are no longer shown.
 
-### Do priority dots on projects save to Dataverse?
+### Can projects have a priority?
 
-No. Projects don't have a priority field in Dataverse. The color is stored in localStorage only (`og-tile-colors`) and is visual -- it's per-browser, not synced across devices.
+No. Projects don't have a priority field in Dataverse. The old tile color on a project was stored in localStorage only (`og-tile-colors`) and was visual. The app no longer reads that key.
 
 ### Can I set priority on ideas now?
 
-Yes. Ideas now have a priority field (`tdvsp_priority`) in Dataverse, using the same values as task priority. You can set it via the priority dots on tiles, or via the priority dropdown in the idea's new/edit form.
+Yes. Ideas now have a priority field (`tdvsp_priority`) in Dataverse, using the same values as task priority. You can set it by clicking the priority pill on the ideas page, or via the priority dropdown in the idea's side panel or the New Idea form.
 
 ### How is my board sorted?
 
-- **Action items (work column):** By date ascending (past/overdue first, then nearest upcoming)
-- **Projects column:** By name
-- **Ideas column:** By created date descending (newest first)
+- **Columns:** In status order -- Pondering, In progress, Pending comm., On hold, Wrapping up, Complete
+- **Cards in a column:** By priority (Top priority first), then by date ascending (earliest first)
+- **Parking lot:** In the order you arrange it
+
+---
+
+## Opening & Editing Records
+
+### How do I open a record?
+
+Click its name. The record opens in a side panel on the right, on top of the page you were on. It works the same from a list, a tile, Home, my board, the parking lot, and the Search or create box. Close the panel with the **X**, with **Esc**, or by clicking outside it.
+
+### Where did the Edit button go?
+
+It was removed, together with the pencil icon in the lists. A record no longer has a separate view mode and edit mode. Open the record and change any field right where you see it. Fewer clicks, and you can't forget to leave edit mode.
+
+### Why is there no Save button?
+
+Because every field saves by itself. A text or date field saves when you press **Enter** or click somewhere else. A dropdown saves when you pick a value. The top of the panel shows **Saving...** and then **Saved**. If a save fails, the field goes back to its old value and a message names the field, so what you see is always what is stored.
+
+The forms that create a record are different. **New Task**, **Add Account**, and the other New forms still have **Save** and **Cancel**, because nothing exists to save into until you confirm.
+
+### How do I undo a change in the side panel?
+
+While you are still in the field, press **Esc** and the old value comes back. After the field has saved, change it back by hand. There is no undo history.
+
+### How do I create something quickly?
+
+Press **Ctrl+K** (**Cmd+K** on a Mac) on any page, or click **Search or create** in the top bar. Type the name and choose **Create task**, **Create personal task**, or **Create idea**. The record is made at once and opens in the side panel so you can fill in the rest. A task made this way is dated today and starts in Pondering.
+
+On my board, **Add task** at the top of a status column does the same for a task in that status: type a name and press **Enter**.
+
+For any other kind of record, press **Ctrl+K** and choose **New meeting**, **New project**, **New account**, **New contact**, or **New impact** to open the blank form.
+
+### What else can the Search or create box do?
+
+It finds records and pages. Type part of a name to see matching accounts, contacts, tasks, ideas, projects, meetings, and impacts, up to eight at a time; choose one to open it. Under **Go to**, choose a page to jump there. Move with the **Up** and **Down** arrow keys, choose with **Enter**, and close with **Esc**.
+
+### How do I change a status or priority without opening the record?
+
+Click the status or priority pill and pick a new value from the menu. This works on tasks, personal, Home, and my board. On ideas it works for priority.
+
+### Why can't I clear the name or the date?
+
+Some fields must have a value: the name of any record, the date of a task or an impact, and the last name of a contact. If you empty one, the panel says so and puts the old value back.
+
+### Can I link straight to a record?
+
+Yes. Add `?view=<id>` to the address of any entity page and that record opens in the side panel. Add `?new=true` to open the page's New form.
+
+### Why did creating an idea or meeting with a project fail?
+
+It was a bug, and it is fixed. The app sent the project link with the wrong capital letters (`/tdvsp_Projects(...)` where Dataverse expects `/tdvsp_projects(...)`), so Dataverse refused the whole record.
 
 ---
 
@@ -119,6 +199,10 @@ Yes. Ideas now have a priority field (`tdvsp_priority`) in Dataverse, using the 
 ### How do I open the AI chat?
 
 Click the rocket icon button in the bottom-right corner of any page.
+
+### The chat button is covering the last row. What do I do?
+
+Scroll down. Every page now leaves empty space at the bottom, so the last row and its buttons scroll clear of the rocket.
 
 ### Do I need to sign in separately for the chat?
 
@@ -150,7 +234,13 @@ Inter, loaded via Google Fonts. It's set as both the base font and monospace fon
 
 ### What's the design language?
 
-Subtle 1px borders over shadows, 8px border-radius cards, lowercase monospace section headers with letter-spacing. Entity pages use accent-colored 3px left borders on DataGrid cards. The brand palette is based on #4a9eff blue.
+Calm and plain. There is one accent color, the brand blue (#4a9eff), on neutral backgrounds. Cards have subtle 1px borders instead of shadows and 8px rounded corners. Sidebar labels and the page title in the top bar are lowercase; headings inside pages are sentence case in the same font as everything else.
+
+Color is kept for things that carry meaning: status, priority, overdue dates, and the page you are on. There are no per-page colors, no colored left borders on lists, no glass (blurred, see-through) panels, and no entrance animations.
+
+### Why was the logo on the sign-in page hard to see?
+
+It was drawn in blue on a blue square. It is now white on the blue square.
 
 ---
 
@@ -174,11 +264,17 @@ Don't deploy to the old `dv-front-end` Static Web App. It is parked for rollback
 ### How do I add a new entity page?
 
 1. Define the TypeScript interface in `src/types/index.ts`
-2. Add CRUD functions in `src/services/dataverseService.ts`
-3. Create the page component in `src/pages/`
-4. Add the route in `App.tsx`
-5. Add the nav item in `AppShell.tsx`
-6. Update the `pageTitles` record in `AppShell.tsx`
+2. Add CRUD functions in `src/services/dataverseService.ts`, including a read for one record by id
+3. Create the page component in `src/pages/` (list, tiles, search, and the New dialog)
+4. Create the side panel in `src/panels/`, add the record type to `RecordType` in `src/context/RecordPanelContext.tsx`, and add the panel to the `panels` map in `src/panels/RecordPanelHost.tsx`
+5. Add the route in `App.tsx`
+6. Add the nav item in `AppShell.tsx`
+7. Update the `pageTitles` record in `AppShell.tsx`
+8. Add the record type to `src/components/CommandBar.tsx` so it can be found and created with Ctrl+K
+
+### Where are status and priority names and colors defined?
+
+In one file, `src/utils/taskMeta.ts`. Every page, pill, board column, and chart reads from it. They used to be defined separately on each page and had drifted apart: one page said "Eh" where another said "Medium", and "Recognized" where another said "Pondering". Change a name or color there and it changes everywhere.
 
 ### What's the `tdvsp_` prefix?
 
@@ -192,4 +288,7 @@ That's the Dataverse publisher prefix for custom tables in this environment. All
 - **100-record cap** -- no pagination for large datasets
 - **Session storage tokens** -- cleared on tab close; re-auth required in new tabs
 - **Direct Line secret in bundle** -- compiled into JavaScript at build time; exchanged for a conversation token before use
-- **localStorage features** -- parking lot, view preferences, and column ordering are per-browser, not synced across devices
+- **localStorage features** -- parking lot, view preferences, and the task type filters on Home and my board are per-browser, not synced across devices
+- **No restore in the app** -- a deactivated record can only be reactivated in Dataverse
+- **No undo history** -- a field in the side panel saves as soon as you leave it; Esc only undoes what you are still typing
+- **Search reads the first 100 of each kind** -- the Search or create box looks through the same capped lists as the pages

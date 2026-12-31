@@ -8,7 +8,7 @@ Internal business management tool built as a React SPA that interfaces with Micr
 - **Fluent UI v9** (@fluentui/react-components)
 - **MSAL** (@azure/msal-react) for Azure AD authentication
 - **React Router v7** for navigation
-- **Recharts** for dashboard charts and **Framer Motion** for entrance animations
+- **Recharts** for the charts on the Insights tab of Home
 - **Dataverse Web API** (v9.2) for backend data
 - **Copilot Studio** agent via Bot Framework Web Chat
 - **Azure Static Web Apps** for hosting, through `og-portal`
@@ -38,20 +38,19 @@ npm test      # Run tests
 
 ## Features
 
-- **Dashboard** (`/`) — Insights computed from your action items: four KPI cards (total, completion rate, in progress, high/top priority) and four charts (status, priority, task type, items by account), with a quick create bar that opens the matching page
-- **My Board** (`/board`) — Kanban-style workspace with three columns (Work, Projects, Ideas) under a collapsible Parking Lot bar. The Work column switches between work, personal, learning, and all. Drag to reorder or park, switch any column between active and inactive records, and view, edit, or create records without leaving the page
-- **Full CRUD** for Accounts, Contacts, Action Items, Projects, Ideas, Impacts, and Meeting Summaries — each page has a sortable list view and a tile view, and remembers which one you used
-- **Inline Edit** — View dialogs toggle between read-only and editable mode; edit state resets cleanly between records
-- **Save Progress** — All save/update/deactivate operations show spinner and disable buttons to prevent double-submissions
-- **Parking Lot** — Bookmark up to 5 board items for quick access in a lime green bar above the columns (localStorage)
-- **Priority Colors** — Colored dots on task and idea tiles set the priority in Dataverse; on projects and parked items they are a visual label only (localStorage)
+- **Home** (`/`) — Opens on what needs attention. It shows today's date and one sentence such as "2 overdue, 3 due in the next 7 days." The **Today** tab lists tasks under Overdue, Next 7 days, Top priority, and Waiting on others; each row can be marked complete or have its status and priority changed in place. The **Insights** tab holds the figures and charts (status, priority, task type, tasks by account)
+- **My Board** (`/board`) — A status board for tasks, with six columns: Pondering, In progress, Pending comm., On hold, Wrapping up, Complete. Drag a card to another column to change its status, or type a new task at the top of a column. Filter by Work, Personal, Learning, or All
+- **Parking Lot** — Keep up to 5 records of any kind in a bar above the board columns, to come back to. Park a record from its side panel, from a board card's menu, or by dragging a card onto the bar (localStorage)
+- **Records open in a side panel** — Click a record's name anywhere and it opens on the right. There is no Edit or Save button: a field saves when you leave it or press Enter, and a dropdown saves when you pick. If a save fails, the old value comes back and a message says so
+- **Search or create** — Press Ctrl+K (Cmd+K on a Mac) to find any record by name, jump to a page, or create a task or an idea by typing its name
+- **Full CRUD** for Accounts, Contacts, Action Items, Projects, Ideas, Impacts, and Meeting Summaries — each page has a sortable list view and a tile view, and remembers which one you used. A "New" dialog on each page creates a record with all its fields
+- **Status and priority pills** — A coloured dot and a name, the same on every page. On Tasks, Personal, Ideas, Home, and My Board, click a pill to change the value without opening the record
 - **Soft Delete** — Records are deactivated (statecode=1) instead of deleted. An "Are you sure?" dialog asks first. Notes are the exception and are permanently deleted
-- **Account View** with 3-column related records layout (contacts, tasks, ideas, impacts, summaries, notes)
+- **Account panel** with the account's contacts, tasks, ideas, impacts, and meetings (each with an Add button) and its notes
 - **Notes & Attachments** on Accounts, Action Items, Ideas, and Projects with file upload and download
 - **Copilot Chat** — floating rocket icon (bottom-right) opens AI assistant connected to Copilot Studio via SSO
 - **Dark/Light Theme** toggle with system preference detection and localStorage persistence
 - **Collapsible Sidebar** navigation organized into sections with Fluent UI icons (all labels lowercase)
-- **Page Title Icons** — each page's top bar shows its accent-colored Fluent UI icon next to the title
 - **About this site** page with app and platform info
 
 ## Project Structure
@@ -59,12 +58,14 @@ npm test      # Run tests
 ```
 src/
 ├── auth/           # MSAL configuration
-├── components/     # AppShell, ConfirmDeactivateDialog, CopilotChat, NotesTimeline, TileColorPicker
-├── context/        # ThemeContext (dark/light mode), NotificationContext (toasts)
-├── pages/          # Route pages (Dashboard, MyBoard, Accounts, etc.)
+├── components/     # AppShell, CommandBar, RecordPanel, PanelActions, Pill, Segmented, ConfirmDeactivateDialog, CopilotChat, NotesTimeline
+├── context/        # ThemeContext (dark/light mode), NotificationContext (toasts), RecordPanelContext (which record is open)
+├── hooks/          # useLookups (account, contact, and project lists for dropdowns)
+├── pages/          # Route pages (Dashboard for Home, Insights, MyBoard, Accounts, etc.)
+├── panels/         # One side panel per record type, plus RecordPanelHost
 ├── services/       # dataverseService.ts (Dataverse Web API layer)
 ├── types/          # TypeScript interfaces
-└── utils/          # formatDate, parkingLot, tileColors helpers
+└── utils/          # formatDate, parkingLot, taskMeta helpers
 ```
 
 ## Deployment
@@ -87,7 +88,7 @@ Folders: Accounts, Contacts, Action Items, Ideas, Impacts, Projects, Meeting Sum
 
 - **[CLAUDE.md](CLAUDE.md)** — Coding conventions and AI assistant context
 - **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — System design, auth flow, data architecture, deployment
-- **[docs/USER-GUIDE.md](docs/USER-GUIDE.md)** — End-user guide for navigation, dashboard, CRUD, notes, theme
+- **[docs/USER-GUIDE.md](docs/USER-GUIDE.md)** — End-user guide for navigation, Home, My Board, records, search and create, notes, theme
 - **[docs/FAQ.md](docs/FAQ.md)** — Frequently asked questions
 - **[docs/HOW-I-WAS-BUILT.md](docs/HOW-I-WAS-BUILT.md)** — Build narrative with prompts, decisions, and lessons learned
 - **[docs/SOLUTION_DOCUMENT.md](docs/SOLUTION_DOCUMENT.md)** — Comprehensive technical reference
