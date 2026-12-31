@@ -1,14 +1,14 @@
 # My Work — User Guide
 
 **Application Name:** My Work
-**URL:** ohgeesolutions.com
-**Last Updated:** April 2026
+**URL:** https://www.ohgeesolutions.com/work/
+**Last Updated:** December 2026
 
 ---
 
 ## Getting Started
 
-1. Navigate to **ohgeesolutions.com** in your browser
+1. Go to **https://www.ohgeesolutions.com/work/** in your browser
 2. Click **"Sign in with Microsoft"** and authenticate with your organizational account
 3. You will land on the **Dashboard** showing an overview of your data
 

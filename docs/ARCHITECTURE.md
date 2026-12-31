@@ -2,13 +2,13 @@
 
 **Application Name:** My Work
 **Version:** 0.1.0
-**Last Updated:** April 2026
+**Last Updated:** December 2026
 
 ---
 
 ## 1. High-Level Architecture
 
-My Work is a React single-page application (SPA) hosted on Azure Static Web Apps. It connects to Microsoft Dataverse via the Web API for all data operations and embeds a Copilot Studio agent for conversational AI assistance.
+My Work is a React single-page application (SPA) served at https://www.ohgeesolutions.com/work/. It is built in this repo and deployed inside the `og-portal` Azure Static Web App (see [section 7](#7-deployment-architecture)). It connects to Microsoft Dataverse via the Web API for all data operations and embeds a Copilot Studio agent for conversational AI assistance.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -49,10 +49,10 @@ My Work is a React single-page application (SPA) hosted on Azure Static Web Apps
 | Charts | Recharts 2.15 | Animated horizontal bars with tooltips on Dashboard |
 | Animations | Framer Motion 11.18 | Subtle entrance animations for dashboard cards and kanban tiles |
 | Authentication | MSAL.js (@azure/msal-react) | Azure AD OAuth 2.0 / OIDC |
-| Routing | React Router v7 | Client-side navigation |
+| Routing | React Router v7 (`HashRouter`) | Client-side navigation |
 | Backend Data | Microsoft Dataverse Web API | OData v4 REST API |
 | AI Assistant | Copilot Studio + Bot Framework Web Chat | Conversational agent |
-| Hosting | Azure Static Web Apps | Global CDN, auto SSL |
+| Hosting | Azure Static Web Apps (through `og-portal`) | Global CDN, auto SSL |
 | Font | Inter (Google Fonts) | All UI text |
 | Styling | Griffel (makeStyles) + glassmorphism CSS vars | CSS-in-JS, component-scoped; `--glass-*` tokens switched via `[data-theme]` on `<html>` |
 
@@ -119,7 +119,8 @@ My Work is a React single-page application (SPA) hosted on Azure Static Web Apps
 - No backend server -- all API calls go directly to Dataverse with user's delegated token
 - Dataverse enforces row-level security based on the authenticated user
 - No secrets in source code (Direct Line secret is the sole `.env` variable)
-- SPA fallback routing handled by Azure Static Web Apps (no server-side routes to protect)
+- Client-side routing uses `HashRouter`, so there are no server-side routes to protect
+- `/work/*` is anonymous at the portal; MSAL is the only sign-in for this app
 
 ### Copilot Agent Security
 
@@ -244,7 +245,7 @@ Service functions `getActionItems`, `getIdeas`, and `getProjects` accept an opti
 MsalProvider                    <- Azure AD context
   └─ ThemeProvider              <- Dark/light mode context
        └─ FluentProvider        <- Fluent UI theme tokens
-            └─ BrowserRouter    <- Client-side routing
+            └─ HashRouter       <- Client-side routing
                  ├─ AuthenticatedTemplate
                  │    └─ TokenProviderSetup   <- Dataverse token gating
                  │         └─ Routes (AppShell + pages)
@@ -277,23 +278,63 @@ All Dataverse calls route through a single `apiRequest` helper in `dataverseServ
 
 ## 7. Deployment Architecture
 
-### Azure Resources
+My Work has no deployment of its own. This repo holds the source. The private `og-portal` repo holds a copy of the compiled build in `public/work/` and publishes it with the rest of the portal.
 
-| Resource | Type | Resource Group |
-|----------|------|----------------|
-| `dv-front-end` | Azure Static Web App | `rg-og-dv-spa-etc` |
-| Custom domain | `ohgeesolutions.com` | Managed by Static Web Apps |
+```
+dv-front-end                 og-portal                       Azure Static Web Apps
+npm run build  -- copy -->   public/work/  -- push main -->  www.ohgeesolutions.com/work/
+                                           (GitHub Actions)
+```
+
+### Hosting
+
+| Item | Value |
+|------|-------|
+| URL | https://www.ohgeesolutions.com/work/ |
+| Host | The `og-portal` Azure Static Web App (resource details are in that repo's docs) |
+| Pipeline | GitHub Actions in `og-portal`, on push to `main` |
+| Sign-in | `/work/*` is anonymous at the portal, so users sign in once, through MSAL |
+| Bare domain | `ohgeesolutions.com` redirects to the portal home page, not to My Work |
+| Previous host | The `dv-front-end` Static Web App in `rg-og-dv-spa-etc`, parked for rollback. **Do not deploy to it.** |
+
+### Settings the `/work` Path Depends On
+
+| Setting | File | What breaks without it |
+|---------|------|------------------------|
+| `"homepage": "/work"` | `package.json` | Scripts and styles are requested from the portal root and fail to load |
+| `HashRouter` | `src/App.tsx` | Refreshing or opening a link to an inner page returns a 404 |
+| `process.env.PUBLIC_URL` in image paths | `src/components/CopilotChat.tsx` | Chat images are requested from the portal root and fail to load |
+| `window.location.origin + "/work/"` for both redirect URIs | `src/auth/msalConfig.ts` | Sign-in returns to the portal home page and loops |
+
+The Entra app registration must list `https://www.ohgeesolutions.com/work/` and `http://localhost:3000/work/` as SPA redirect URIs.
 
 ### Build and Deploy
 
-```bash
-# Build
-npm run build    # react-scripts -> ./build/
+Run these in Git Bash from this repo, with `og-portal` checked out beside it on an up-to-date `main`. The Direct Line secret must be in `.env` before you build, because it is compiled into the bundle.
 
-# Deploy
-npx @azure/static-web-apps-cli deploy ./build \
-  --deployment-token "<token>" --env production
+```bash
+# 1. Build
+npm run build                          # react-scripts -> ./build/
+
+# 2. Remove files the portal must not receive
+rm build/staticwebapp.config.json      # conflicts with the portal's own config
+rm -rf build/bartel                    # the portal gets this page from another repo
+
+# 3. Replace the portal's copy
+rm -rf ../og-portal/public/work
+cp -r build ../og-portal/public/work
+
+# 4. Check the redirect URIs: this should print 2 lines
+grep -oE 'window\.location\.origin\+"/work/"' ../og-portal/public/work/static/js/main.*.js
+
+# 5. Publish
+cd ../og-portal
+git add public/work
+git commit -m "feat(work): update My Work build"
+git push origin main
 ```
+
+To undo a release, revert that commit in `og-portal` and push.
 
 ### Environment Variables
 
@@ -302,7 +343,7 @@ npx @azure/static-web-apps-cli deploy ./build \
 | `REACT_APP_COPILOT_DIRECT_LINE_SECRET` | Direct Line secret for Copilot chat | `.env` file (build-time) |
 | `PORT` | Dev server port (defaults to 3000) | `.env` file (dev-time) |
 
-Azure Static Web Apps handles: SPA fallback routing, HTTPS enforcement, global CDN, automatic SSL.
+Azure Static Web Apps handles HTTPS enforcement, global CDN, and automatic SSL. Routes and response headers come from `og-portal`'s `staticwebapp.config.json`; the copy in this repo's `public/` folder is not used in production.
 
 ---
 

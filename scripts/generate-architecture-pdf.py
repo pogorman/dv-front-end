@@ -241,7 +241,7 @@ def build_pdf():
     pdf.multi_cell(0, 6.5, sanitize_text(
         "React 19 SPA with Fluent UI v9, MSAL authentication, "
         "Dataverse Web API backend, and embedded Copilot Studio agent. "
-        "Hosted on Azure Static Web Apps at ohgeesolutions.com."
+        "Hosted on Azure Static Web Apps at www.ohgeesolutions.com/work/."
     ), align="C")
 
     # ====================================================================
@@ -251,7 +251,7 @@ def build_pdf():
     pdf.section_title("1. High-Level Architecture")
 
     pdf.body_text(
-        "boom! is a React single-page application (SPA) hosted on Azure Static Web Apps. "
+        "boom! is a React single-page application (SPA) hosted on Azure Static Web Apps as part of the og-portal site. "
         "It connects to Microsoft Dataverse via the Web API for all data operations and embeds "
         "a Copilot Studio agent for conversational AI assistance."
     )
@@ -285,7 +285,7 @@ def build_pdf():
             ["Routing", "React Router v7", "Client-side navigation"],
             ["Backend", "Dataverse Web API", "OData v4 REST API"],
             ["AI Assistant", "Copilot Studio + Web Chat", "Conversational agent"],
-            ["Hosting", "Azure Static Web Apps", "Global CDN, auto SSL"],
+            ["Hosting", "Azure Static Web Apps", "Via og-portal; global CDN, auto SSL"],
             ["Font", "Inter (Google Fonts)", "All UI text"],
             ["Styling", "Griffel (makeStyles)", "CSS-in-JS, component-scoped"],
         ],
@@ -338,7 +338,7 @@ def build_pdf():
     pdf.bullet("No backend server -- all API calls go directly to Dataverse with user's delegated token")
     pdf.bullet("Dataverse enforces row-level security based on the authenticated user")
     pdf.bullet("No secrets in source code (Direct Line secret is the sole .env variable)")
-    pdf.bullet("SPA fallback routing handled by Azure Static Web Apps")
+    pdf.bullet("Client-side routing uses HashRouter, so there are no server-side routes to protect")
 
     pdf.subsection_title("Copilot Agent Security")
     pdf.bullet("Direct Line secret exchanged for short-lived conversation token immediately")
@@ -410,7 +410,7 @@ def build_pdf():
         "MsalProvider                <- Azure AD context\n"
         "  +-- ThemeProvider          <- Dark/light mode context\n"
         "       +-- FluentProvider    <- Fluent UI theme tokens\n"
-        "            +-- BrowserRouter\n"
+        "            +-- HashRouter\n"
         "                 +-- AuthenticatedTemplate\n"
         "                 |    +-- TokenProviderSetup\n"
         "                 |         +-- Routes (AppShell + pages)\n"
@@ -444,30 +444,41 @@ def build_pdf():
     # ====================================================================
     pdf.section_title("7. Deployment Architecture")
 
-    cw5 = [40, 55, 55]
+    pdf.body_text(
+        "The app has no deployment of its own. The dv-front-end repo holds the source. The og-portal "
+        "repo holds a copy of the compiled build in public/work/ and publishes it with the portal."
+    )
+
+    cw5 = [40, 130]
     pdf.styled_table(
-        ["Resource", "Type", "Resource Group"],
+        ["Item", "Value"],
         [
-            ["dv-front-end", "Azure Static Web App", "rg-og-dv-spa-etc"],
-            ["ohgeesolutions.com", "Custom domain", "Managed by SWA"],
+            ["URL", "https://www.ohgeesolutions.com/work/"],
+            ["Host", "og-portal (Azure Static Web Apps)"],
+            ["Pipeline", "GitHub Actions in og-portal, on push to main"],
+            ["Previous host", "dv-front-end site, parked for rollback only"],
         ],
         cw5,
     )
 
     pdf.ln(3)
     pdf.body_text(
-        "Azure Static Web Apps handles SPA fallback routing, HTTPS enforcement, "
-        "global CDN distribution, and automatic SSL certificate management."
+        "Azure Static Web Apps handles HTTPS enforcement, global CDN distribution, "
+        "and automatic SSL certificate management."
     )
 
     pdf.subsection_title("Build and Deploy")
     pdf.code_block(
-        "# Build\n"
+        "# Build, then remove files the portal must not receive\n"
         "npm run build\n"
+        "rm build/staticwebapp.config.json\n"
+        "rm -rf build/bartel\n"
         "\n"
-        "# Deploy\n"
-        "npx @azure/static-web-apps-cli deploy ./build \\\n"
-        '  --deployment-token "<token>" --env production'
+        "# Replace the portal's copy\n"
+        "rm -rf ../og-portal/public/work\n"
+        "cp -r build ../og-portal/public/work\n"
+        "\n"
+        "# Commit public/work in og-portal and push to main"
     )
 
     # ====================================================================

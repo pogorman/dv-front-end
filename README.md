@@ -1,6 +1,6 @@
 # My Work
 
-Internal business management tool built as a React SPA that interfaces with Microsoft Dataverse via Web API. Hosted on Azure Static Web Apps at **ohgeesolutions.com**.
+Internal business management tool built as a React SPA that interfaces with Microsoft Dataverse via Web API. Live at **https://www.ohgeesolutions.com/work/**, hosted on Azure Static Web Apps as part of the `og-portal` site.
 
 ## Tech Stack
 
@@ -10,7 +10,7 @@ Internal business management tool built as a React SPA that interfaces with Micr
 - **React Router v7** for navigation
 - **Dataverse Web API** (v9.2) for backend data
 - **Copilot Studio** agent via Bot Framework Web Chat
-- **Azure Static Web Apps** for hosting
+- **Azure Static Web Apps** for hosting, through `og-portal`
 
 ## Getting Started
 
@@ -25,12 +25,12 @@ echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=your-secret" > .env
 npm start
 ```
 
-The app runs at [http://localhost:3000](http://localhost:3000). You must authenticate with an Azure AD account that has access to the Dataverse environment.
+The app runs at [http://localhost:3000/work/](http://localhost:3000/work/). You must authenticate with an Azure AD account that has access to the Dataverse environment.
 
 ## Commands
 
 ```bash
-npm start     # Dev server at localhost:3000
+npm start     # Dev server at localhost:3000/work/
 npm run build # Production build to ./build/
 npm test      # Run tests
 ```
@@ -66,11 +66,9 @@ src/
 
 ## Deployment
 
-```bash
-# Build and deploy to Azure Static Web Apps
-npm run build
-npx @azure/static-web-apps-cli deploy ./build --deployment-token "<token>" --env production
-```
+This repo is not deployed on its own. To release a change, build it, copy the build into the sibling `og-portal` repo at `public/work/`, and push `og-portal` to `main`. GitHub Actions there publishes the site.
+
+The full steps, and the settings the `/work` path depends on, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-deployment-architecture).
 
 See [docs/](docs/README.md) for the full documentation index.
 

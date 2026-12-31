@@ -9,7 +9,7 @@ Internal business tool - React SPA that interfaces with Microsoft Dataverse via 
 - **React 19** with TypeScript
 - **Fluent UI v9** (@fluentui/react-components) for UI components
 - **MSAL** (@azure/msal-react) for Azure AD authentication
-- **React Router v7** for navigation
+- **React Router v7** for navigation (`HashRouter`; see Azure Deployment before changing it)
 - **Recharts** (`recharts@2.15.1`) — animated horizontal bar charts with tooltips on Dashboard (priority distribution, task types, items by account)
 - **Framer Motion** (`framer-motion@11.18.2`) — subtle entrance animations for dashboard cards and kanban tiles (ease `[0.22, 1, 0.36, 1]`, staggered by index, capped at 0.3s delay)
 - **Dataverse Web API** for backend data
@@ -76,7 +76,7 @@ bruno/              # Bruno API collection (Dataverse Web API requests)
 ## Commands
 
 ```bash
-npm start     # Dev server at localhost:3000 (PORT=3000 set in .env)
+npm start     # Dev server at localhost:3000/work/ (PORT=3000 set in .env)
 npm run build # Production build
 npm test      # Run tests
 ```
@@ -166,7 +166,7 @@ Values: 468510000 (Personal), 468510001 (Work), 468510002 (Learning)
   - Download attached files
   - Delete notes (actual deletion, not deactivation)
 - **Parking Lot** - My Board bookmarking feature. Any record visible on the board (Work, Ideas, Projects) can be "parked" via a car icon (`VehicleCar16Regular`/`VehicleCar16Filled` — filled when parked, outline when not). Parked items appear in the horizontal Parking Lot bar (above columns, lime green `#84cc16` accent). Collapsible via chevron, persisted to localStorage (`og-board-parking-collapsed`). Auto-expands on drag-over when collapsed. Max 5 items enforced by `MAX_PARKED_ITEMS` in `parkingLot.ts`. `parkingLot.ts` stores `ParkedItemRef { id, name, entityType, route }` in localStorage. Entity types: actionitem, idea, account, contact, project, impact, summary.
-- **Copilot Chat** - Floating rocket icon button (bottom-right, inline SVG rocket, no background/border) opens chat panel connected to Copilot Studio agent. Note: the Copilot floating button is the only place that still uses the rocket icon; the favicon, sidebar brand icon, and login page now use a checkmark-in-circle. Uses `CopilotChat.tsx` with Bot Framework Web Chat. Authenticates via Direct Line secret (from `REACT_APP_COPILOT_DIRECT_LINE_SECRET` env var) and SSO token exchange (scope: `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`). Bot avatar uses O'G logo (`/images/og_logo_white.png`). Sends `startConversation` event on connect to trigger bot greeting. Chat header includes a clear/reset button (`ArrowReset24Regular` icon) that tears down the Direct Line connection and starts a fresh conversation.
+- **Copilot Chat** - Floating rocket icon button (bottom-right, inline SVG rocket, no background/border) opens chat panel connected to Copilot Studio agent. Note: the Copilot floating button is the only place that still uses the rocket icon; the favicon, sidebar brand icon, and login page now use a checkmark-in-circle. Uses `CopilotChat.tsx` with Bot Framework Web Chat. Authenticates via Direct Line secret (from `REACT_APP_COPILOT_DIRECT_LINE_SECRET` env var) and SSO token exchange (scope: `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`). Bot avatar uses O'G logo (`${process.env.PUBLIC_URL}/images/og_logo_white.png`). Sends `startConversation` event on connect to trigger bot greeting. Chat header includes a clear/reset button (`ArrowReset24Regular` icon) that tears down the Direct Line connection and starts a fresh conversation.
 - **Toast Notifications** - All CRUD operations show toast notifications (top-right) on success and error. Uses `NotificationContext` with Fluent UI `Toaster`. Success toasts auto-dismiss after 3s, errors after 5s.
 - **Personal Page** - Dedicated page (`Personal.tsx`) for personal action items with page header (Sparkle24Filled icon + "personal" title), search box, and list/tile view toggle (`TextBulletListLtr20Regular` / `Grid20Regular` icons). Tile view shows the existing tile grid; list view shows a DataGrid with cyan (`#22d3ee`) left border and sortable columns (date, name, status, priority, account, actions). View preference persisted to `localStorage("og-personal-view-mode")`, defaults to tiles. Includes view/edit dialog with NotesTimeline. Accessed via sidebar under activity section.
 - **Tasks Filter** - Tasks page includes a Work/Personal/Learning/All filter dropdown (defaults to Work) to filter action items by task type.
@@ -207,7 +207,7 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 - Direct Line secret: stored in `.env` as `REACT_APP_COPILOT_DIRECT_LINE_SECRET` (baked into build at compile time)
 - SSO scope: `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`
 - Floating button: inline SVG rocket (no background/border) — only place the rocket icon is still used
-- Bot avatar & chat header icon: `/images/og_logo_white.png`
+- Bot avatar & chat header icon: `${process.env.PUBLIC_URL}/images/og_logo_white.png`
 
 **Azure AD App Registration Requirements:**
 - Exposed API scope: `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`
@@ -229,15 +229,17 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 
 ## Azure Deployment
 
-**Azure Static Web App:** `dv-front-end`
-**Resource Group:** `rg-og-dv-spa-etc`
-**Custom Domain:** ohgeesolutions.com
+**Live URL:** https://www.ohgeesolutions.com/work/
 
-```bash
-# Get deployment token (requires az login first)
-"C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" staticwebapp secrets list --name dv-front-end --resource-group rg-og-dv-spa-etc --query "properties.apiKey" -o tsv
+This repo is not deployed on its own. Its build is copied into the sibling `og-portal` repo at `public/work/`, and pushing `og-portal` to `main` deploys it. Follow the steps in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#build-and-deploy).
 
-# Build and deploy to production
-npm run build
-npx @azure/static-web-apps-cli deploy ./build --deployment-token "<token>" --env production
-```
+**Keep these four settings, or `/work` breaks:**
+
+1. `package.json` has `"homepage": "/work"`
+2. `src/App.tsx` uses `HashRouter`, not `BrowserRouter`
+3. Image paths in code start with `${process.env.PUBLIC_URL}`, not a bare `/images/...`
+4. `src/auth/msalConfig.ts` sets `redirectUri` and `postLogoutRedirectUri` to `window.location.origin + "/work/"`
+
+**Do not deploy to the old `dv-front-end` Static Web App** (`rg-og-dv-spa-etc`). It is parked for rollback, and current builds do not work there because they expect to be served from `/work`.
+
+This repo is public and `og-portal` is private. Keep the portal's resource names and hostnames out of these docs.

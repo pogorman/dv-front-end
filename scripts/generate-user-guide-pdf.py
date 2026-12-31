@@ -257,7 +257,7 @@ def build_pdf():
     pdf.add_page()
     pdf.section_title("1. Getting Started")
 
-    pdf.numbered_item(1, "Navigate to ohgeesolutions.com in your browser")
+    pdf.numbered_item(1, "Go to https://www.ohgeesolutions.com/work/ in your browser")
     pdf.numbered_item(2, 'Click "Sign in with Microsoft" and authenticate with your organizational account')
     pdf.numbered_item(3, "You will land on the Dashboard showing an overview of your data")
 

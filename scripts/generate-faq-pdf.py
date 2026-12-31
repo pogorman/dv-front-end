@@ -215,8 +215,8 @@ def build_pdf():
 
     pdf.question("Where is boom! hosted?")
     pdf.answer(
-        "Azure Static Web Apps with a custom domain at ohgeesolutions.com. "
-        "Global CDN distribution with automatic SSL."
+        "At https://www.ohgeesolutions.com/work/. It is one part of the og-portal site, which runs on "
+        "Azure Static Web Apps with global CDN distribution and automatic SSL."
     )
 
     # ====================================================================
@@ -368,14 +368,14 @@ def build_pdf():
         "npm install\n"
         'echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=secret" > .env\n'
         "npm start\n"
-        "# App runs at http://localhost:3000"
+        "# App runs at http://localhost:3000/work/"
     )
 
     pdf.question("How do I deploy?")
-    pdf.code_block(
-        "npm run build\n"
-        "npx @azure/static-web-apps-cli deploy ./build \\\n"
-        '  --deployment-token "<token>" --env production'
+    pdf.answer(
+        "Build this repo, copy the build into the sibling og-portal repo at public/work/, and push "
+        "og-portal to main. GitHub Actions there publishes the site. The exact commands are in "
+        "docs/ARCHITECTURE.md."
     )
 
     pdf.question("How do I add a new entity page?")

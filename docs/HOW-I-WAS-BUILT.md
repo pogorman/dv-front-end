@@ -1,6 +1,6 @@
 # My Work — How I Was Built
 
-**Last Updated:** April 2026
+**Last Updated:** December 2026
 
 ---
 
@@ -24,7 +24,7 @@ Microsoft's own design system. Consistent with the platform story, and the DataG
 
 **Why Azure Static Web Apps?**
 
-Zero server management, global CDN, automatic SSL, SPA routing built in. For a client-side-only app that talks directly to Dataverse, there's no need for a backend server.
+Zero server management, global CDN, automatic SSL, SPA routing built in. For a client-side-only app that talks directly to Dataverse, there's no need for a backend server. The app originally had its own Static Web App; it now ships inside the `og-portal` site (see Phase 15).
 
 ---
 
@@ -188,6 +188,18 @@ Refining the My Board layout and adding data filtering capabilities:
   - The A/I inactive toggle is column-local state (not global), so you can view inactive projects while keeping work items on active, useful for reviewing what's been completed.
   - Service function `statecode` parameter defaults to 0, meaning zero changes needed on entity pages that already call these functions.
 
+### Phase 15: Moving Under og-portal
+
+In April 2026, My Work moved from its own Static Web App to a path on the portal site:
+
+- **Prompt pattern:** "Combine the sites into one at ohgeesolutions.com, with og-portal as the main site"
+- **Result:** My Work is served at `/work/` on the portal. This repo stays the source, and its compiled build is copied into `og-portal`, which deploys it. The old Static Web App is parked for rollback.
+- **Key decisions:**
+  - Copy the build instead of merging the repos, so a problem in My Work doesn't break a portal deploy.
+  - Switch from `BrowserRouter` to `HashRouter`. A Static Web App allows only one fallback page, and the portal already uses it. The cost is a `#` in the URLs.
+  - Leave `/work/*` out of the portal's sign-in, so users sign in once, through MSAL.
+- **Lesson:** The MSAL redirect URI has to include `/work/`. With only the site origin, sign-in returned to the portal home page, where MSAL isn't loaded, and users looped back to the login page.
+
 ---
 
 ## Design Principles
@@ -214,7 +226,7 @@ These emerged through building, not from a design doc:
 | Fluent UI v9 | Component library |
 | MSAL.js | Azure AD authentication |
 | Dataverse Web API | Backend data |
-| Azure Static Web Apps | Hosting |
+| Azure Static Web Apps | Hosting (through `og-portal`) |
 | Copilot Studio | AI assistant agent |
 | Bot Framework Web Chat | Chat widget |
 | Inter (Google Fonts) | Typography |

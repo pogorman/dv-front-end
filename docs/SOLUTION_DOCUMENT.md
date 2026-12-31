@@ -3,9 +3,9 @@
 **Application Name:** My Work
 **Version:** 0.1.0
 **Platform:** Web (Single Page Application)
-**Hosting:** Azure Static Web Apps
-**Custom Domain:** ohgeesolutions.com
-**Last Updated:** February 2026
+**Hosting:** Azure Static Web Apps, through `og-portal`
+**URL:** https://www.ohgeesolutions.com/work/
+**Last Updated:** December 2026
 
 ---
 
@@ -32,7 +32,7 @@
 
 My Work is an internal business management tool built as a React single-page application (SPA). It provides a unified interface for managing customer accounts, contacts, action items, projects, ideas, impacts, and meeting summaries. All data is stored in and retrieved from Microsoft Dataverse via its Web API.
 
-The application is secured with Azure Active Directory (Azure AD) authentication, themed with Microsoft's Fluent UI design system, and deployed as an Azure Static Web App. An embedded AI assistant powered by Microsoft Copilot Studio provides conversational support directly within the app.
+The application is secured with Azure Active Directory (Azure AD) authentication, themed with Microsoft's Fluent UI design system, and deployed as part of the `og-portal` Azure Static Web App. An embedded AI assistant powered by Microsoft Copilot Studio provides conversational support directly within the app.
 
 ### Key Capabilities
 
@@ -89,15 +89,15 @@ The application is secured with Azure Active Directory (Azure AD) authentication
 
 ┌──────────────────────────────────────┐
 │  Azure Static Web Apps               │
-│  (dv-front-end)                       │
-│  Resource Group: rg-og-dv-spa-etc     │
-│  Custom Domain: ohgeesolutions.com    │
+│  (og-portal)                         │
+│  Serves this app from /work/         │
+│  Domain: www.ohgeesolutions.com      │
 └──────────────────────────────────────┘
 ```
 
 ### Request Flow
 
-1. **User opens app** → Azure Static Web App serves the built React SPA
+1. **User opens app** → The `og-portal` Static Web App serves the built React SPA from `/work/`
 2. **Authentication** → MSAL redirects to Azure AD for login; token is cached in `sessionStorage`
 3. **Data access** → Each API call acquires a Dataverse-scoped token silently, then calls the Web API with `Bearer` auth
 4. **Copilot chat** → A separate SSO token is acquired for the bot scope; the Direct Line secret is exchanged for a conversation token; Web Chat communicates with Copilot Studio
@@ -113,10 +113,10 @@ The application is secured with Azure Active Directory (Azure AD) authentication
 | **UI Library** | Fluent UI v9 | 9.72.x | Microsoft design system components |
 | **Icons** | @fluentui/react-icons | 2.0.x | Fluent icon set |
 | **Authentication** | @azure/msal-browser + msal-react | 5.x | Azure AD / Entra ID integration |
-| **Routing** | react-router-dom | 7.x | Client-side navigation |
+| **Routing** | react-router-dom (`HashRouter`) | 7.x | Client-side navigation |
 | **AI Chat** | botframework-webchat | 4.18.x | Copilot Studio embedded chat |
 | **Build Tool** | react-scripts (CRA) | 5.0.1 | Build, dev server, test runner |
-| **Hosting** | Azure Static Web Apps | — | Global CDN-backed static hosting |
+| **Hosting** | Azure Static Web Apps (through `og-portal`) | — | Global CDN-backed static hosting |
 | **Backend** | Microsoft Dataverse | Web API v9.2 | Data storage and OData REST API |
 | **Identity** | Azure AD / Entra ID | — | Enterprise SSO and token management |
 | **AI Platform** | Microsoft Copilot Studio | — | Conversational AI agent |
@@ -146,7 +146,7 @@ The application is secured with Azure Active Directory (Azure AD) authentication
 | **API Auth** | Every Dataverse call includes `Authorization: Bearer <token>` |
 | **No Server-Side Code** | SPA-only — no server components, API keys stay in env vars at build time |
 | **Input Handling** | React's JSX auto-escapes user content (XSS protection) |
-| **Content Security** | Azure Static Web Apps default headers |
+| **Response Headers** | Set in `og-portal`'s `staticwebapp.config.json` (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) |
 
 ### Copilot Agent Security
 
@@ -165,7 +165,7 @@ The application is secured with Azure Active Directory (Azure AD) authentication
 |---------|-------|
 | **Client ID** | `3c6a1f01-09c5-49c7-8be7-48c33e177432` |
 | **Authority** | `https://login.microsoftonline.com/125ec668-dcca-47ba-9487-0304f441b3f1` |
-| **Redirect URI** | `window.location.origin` (dynamic — works in dev and production) |
+| **Redirect URI** | `window.location.origin + "/work/"` (works in dev and production; both URLs must be registered as SPA redirect URIs) |
 | **Exposed API Scope** | `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope` (for Copilot SSO) |
 | **Bot Redirect URI** | `https://token.botframework.com/.auth/web/redirect` (Web platform) |
 | **API Permission** | `https://api.powerplatform.com/.default` |
@@ -176,9 +176,9 @@ The application is secured with Azure Active Directory (Azure AD) authentication
 | Secret | Storage | Notes |
 |--------|---------|-------|
 | **MSAL Client ID** | Source code (`msalConfig.ts`) | Public client — no client secret needed for SPAs |
-| **Direct Line Secret** | `.env` file → compiled into JS bundle | Exchanged for short-lived token before use; `.env` excluded from git |
+| **Direct Line Secret** | `.env` file → compiled into JS bundle | Exchanged for short-lived token before use; `.env` excluded from git, but the compiled bundle is committed to the private `og-portal` repo |
 | **Azure AD Tokens** | `sessionStorage` | Managed by MSAL; auto-refresh; cleared on tab close |
-| **Deployment Token** | Azure CLI retrieval only | Never stored in code; used only during CI/CD deploy command |
+| **Deployment Token** | GitHub Actions secret in `og-portal` | This repo does not need one |
 
 ---
 
@@ -384,7 +384,7 @@ The root component establishes the provider hierarchy:
 MsalProvider                    ← Azure AD context
   └─ ThemeProvider              ← Dark/light mode context
        └─ FluentProvider        ← Fluent UI theme (Microsoft brand colors)
-            └─ BrowserRouter    ← Client-side routing
+            └─ HashRouter       ← Client-side routing
                  ├─ AuthenticatedTemplate
                  │    └─ TokenProviderSetup   ← Dataverse token gating
                  │         └─ Routes (AppShell + pages)
@@ -707,7 +707,7 @@ The app includes a floating AI chat widget (bottom-right corner) connected to a 
 │                                               │
 │  SSO: signin/tokenExchange invoke activity    │
 │  Greeting: startConversation event trigger    │
-│  Avatar: /images/og_logo_white.png            │
+│  Avatar: /work/images/og_logo_white.png       │
 └─────────────────────────────────────────────┘
 ```
 
@@ -732,7 +732,7 @@ The app includes a floating AI chat widget (bottom-right corner) connected to a 
 
 The Web Chat adapts to the app's current theme:
 - Background, bubble colors, send box colors, and text colors all respond to dark/light mode
-- Bot avatar uses the O'G logo (`/images/og_logo_white.png`)
+- Bot avatar uses the O'G logo (`${process.env.PUBLIC_URL}/images/og_logo_white.png`)
 - User avatar shows "You" initials
 - Font matches the app (`Segoe UI`)
 
@@ -740,12 +740,11 @@ The Web Chat adapts to the app's current theme:
 
 ## 10. Deployment & Infrastructure
 
-### Azure Resources
+### Hosting
 
-| Resource | Type | Resource Group |
-|----------|------|----------------|
-| `dv-front-end` | Azure Static Web App | `rg-og-dv-spa-etc` |
-| Custom domain | `ohgeesolutions.com` | Managed by Static Web Apps |
+My Work is served at https://www.ohgeesolutions.com/work/ by the `og-portal` Azure Static Web App. This repo holds the source; `og-portal` holds a copy of the compiled build in `public/work/` and deploys it.
+
+The old `dv-front-end` Static Web App (`rg-og-dv-spa-etc`) is parked for rollback. Do not deploy to it.
 
 ### Build Process
 
@@ -760,24 +759,13 @@ This runs `react-scripts build` which:
 4. Minifies and optimizes for production
 5. Outputs to `./build/` directory
 
-### Deployment Commands
+### Deployment
 
-```bash
-# Step 1: Authenticate with Azure
-az login
+1. Build this repo.
+2. Copy the build into `og-portal` at `public/work/`, without `staticwebapp.config.json` or `bartel/`.
+3. Push `og-portal` to `main`. GitHub Actions publishes the site.
 
-# Step 2: Retrieve deployment token
-"C:\Program Files\Microsoft SDKs\Azure\CLI2\wbin\az.cmd" staticwebapp secrets list \
-  --name dv-front-end \
-  --resource-group rg-og-dv-spa-etc \
-  --query "properties.apiKey" -o tsv
-
-# Step 3: Build
-npm run build
-
-# Step 4: Deploy to production
-npx @azure/static-web-apps-cli deploy ./build --deployment-token "<token>" --env production
-```
+The exact commands, and the settings the `/work` path depends on, are in [ARCHITECTURE.md](ARCHITECTURE.md#7-deployment-architecture).
 
 ### Environment Variables
 
@@ -788,11 +776,12 @@ npx @azure/static-web-apps-cli deploy ./build --deployment-token "<token>" --env
 
 ### Static Web App Configuration
 
-The app is a client-side SPA. Azure Static Web Apps automatically handles:
-- SPA fallback routing (all paths serve `index.html`)
+Azure Static Web Apps automatically handles:
 - HTTPS enforcement
 - Global CDN distribution
 - Custom domain with automatic SSL certificate
+
+Routes and response headers come from `og-portal`'s `staticwebapp.config.json`. The copy in this repo's `public/` folder is not used in production. The app uses `HashRouter`, so `/work` needs no SPA fallback rule.
 
 ---
 
@@ -805,8 +794,8 @@ The app is a client-side SPA. Azure Static Web Apps automatically handles:
   auth: {
     clientId: "3c6a1f01-09c5-49c7-8be7-48c33e177432",
     authority: "https://login.microsoftonline.com/125ec668-dcca-47ba-9487-0304f441b3f1",
-    redirectUri: window.location.origin,
-    postLogoutRedirectUri: window.location.origin,
+    redirectUri: window.location.origin + "/work/",
+    postLogoutRedirectUri: window.location.origin + "/work/",
   },
   cache: {
     cacheLocation: "sessionStorage",    // Tokens cleared on tab close
@@ -840,7 +829,7 @@ Custom Microsoft brand color ramp with 16 shades (from `#020305` to `#E6F2FC`) u
 
 ### Getting Started
 
-1. Navigate to **ohgeesolutions.com** in your browser
+1. Go to **https://www.ohgeesolutions.com/work/** in your browser
 2. Click **"Sign in with Microsoft"** and authenticate with your organizational account
 3. You will land on the **Dashboard** showing an overview of your data
 
@@ -932,7 +921,7 @@ echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=your-secret-here" > .env
 
 # Start dev server
 npm start
-# App runs at http://localhost:3000
+# App runs at http://localhost:3000/work/
 ```
 
 ### Project Structure
@@ -984,7 +973,7 @@ src/
 ### Commands Reference
 
 ```bash
-npm start     # Dev server (localhost:3000, hot reload)
+npm start     # Dev server (localhost:3000/work/, hot reload)
 npm run build # Production build (output: ./build/)
 npm test      # Run test suite
 ```

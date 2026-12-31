@@ -16,7 +16,7 @@ My Work is built for a Microsoft technical seller who needs to track customer re
 
 ### Where is My Work hosted?
 
-Azure Static Web Apps with a custom domain at ohgeesolutions.com. Global CDN distribution with automatic SSL.
+At https://www.ohgeesolutions.com/work/. It is one part of the `og-portal` site, which runs on Azure Static Web Apps with global CDN distribution and automatic SSL. Going to ohgeesolutions.com on its own opens the portal home page, not My Work.
 
 ---
 
@@ -162,23 +162,14 @@ Subtle 1px borders over shadows, 8px border-radius cards, lowercase monospace se
 npm install
 echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=your-secret" > .env
 npm start
-# App runs at http://localhost:3000
+# App runs at http://localhost:3000/work/
 ```
 
 ### How do I deploy?
 
-```bash
-npm run build
-npx @azure/static-web-apps-cli deploy ./build \
-  --deployment-token "<token>" --env production
-```
+Build this repo, copy the build into the sibling `og-portal` repo at `public/work/`, and push `og-portal` to `main`. GitHub Actions there publishes the site. The exact commands are in [ARCHITECTURE.md](ARCHITECTURE.md#build-and-deploy).
 
-Get the deployment token with:
-```bash
-az staticwebapp secrets list --name dv-front-end \
-  --resource-group rg-og-dv-spa-etc \
-  --query "properties.apiKey" -o tsv
-```
+Don't deploy to the old `dv-front-end` Static Web App. It is parked for rollback and no longer serves ohgeesolutions.com.
 
 ### How do I add a new entity page?
 
