@@ -61,8 +61,8 @@ export const LoginPage: React.FC = () => {
       <Card className={styles.card}>
         <div className={styles.brandIcon}>
           <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" style={{ width: "40px", height: "40px" }}>
-            <circle cx="32" cy="32" r="18" fill="none" stroke="#4a9eff" strokeWidth="3" />
-            <path d="M22 32 L29 39 L42 24" fill="none" stroke="#4a9eff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="32" cy="32" r="18" fill="none" stroke="#ffffff" strokeWidth="3" />
+            <path d="M22 32 L29 39 L42 24" fill="none" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
         <Text size={700} weight="bold" block>

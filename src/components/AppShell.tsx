@@ -164,6 +164,8 @@ const useStyles = makeStyles({
   pageContent: {
     flexGrow: 1,
     ...shorthands.padding("20px", "5px"),
+    // Lets the last row scroll clear of the floating chat button
+    paddingBottom: "84px",
     overflow: "auto",
   },
   themeToggle: {

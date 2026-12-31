@@ -39,27 +39,21 @@ import {
 } from "recharts";
 import { ActionItem, TaskStatus, TaskPriority, TaskType } from "../types";
 import { getActionItems } from "../services/dataverseService";
+import { taskPriorityOrder } from "../types";
+import { taskStatusOrder, statusShortLabels, statusColors, priorityShortLabels, priorityColors } from "../utils/taskMeta";
 
 const cardTransition = { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const };
 const cardInitial = { opacity: 0, y: 10 };
 const cardAnimate = { opacity: 1, y: 0 };
 
-const statusConfig: Record<number, { label: string; color: string; order: number }> = {
-  468510000: { label: "Recognized", color: "#9ca3af", order: 0 },
-  468510001: { label: "In Progress", color: "#4a9eff", order: 1 },
-  468510002: { label: "Pending Comm.", color: "#f59e0b", order: 2 },
-  468510003: { label: "On Hold", color: "#eab308", order: 3 },
-  468510004: { label: "Wrapping Up", color: "#22d3ee", order: 4 },
-  468510005: { label: "Complete", color: "#3dd68c", order: 5 },
-};
+const statusConfig: Record<number, { label: string; color: string; order: number }> = Object.fromEntries(
+  taskStatusOrder.map((s, i) => [s, { label: statusShortLabels[s], color: statusColors[s].text, order: i }])
+);
 
-const priorityOrder = [468510000, 468510001, 468510002, 468510003];
-const priorityConfig: Record<number, { label: string; color: string }> = {
-  468510000: { label: "Low", color: "#3dd68c" },
-  468510001: { label: "Eh", color: "#9ca3af" },
-  468510002: { label: "Top Priority", color: "#f87171" },
-  468510003: { label: "High", color: "#4a9eff" },
-};
+const priorityOrder: number[] = taskPriorityOrder;
+const priorityConfig: Record<number, { label: string; color: string }> = Object.fromEntries(
+  taskPriorityOrder.map((p) => [p, { label: priorityShortLabels[p], color: priorityColors[p].text }])
+);
 
 const typeOrder = [468510000, 468510001, 468510002];
 const typeConfig: Record<number, { label: string; color: string; icon: React.ReactNode }> = {
@@ -77,6 +71,8 @@ const useStyles = makeStyles({
     ...shorthands.gap("16px"),
     marginTop: "-10px",
     height: "calc(100vh - 68px)",
+    // This page scrolls inside itself, so give back the room the shell leaves for the chat button
+    marginBottom: "-64px",
     overflowY: "auto" as const,
     ...shorthands.padding("0", "4px", "20px"),
   },

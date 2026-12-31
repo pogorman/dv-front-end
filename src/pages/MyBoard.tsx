@@ -74,12 +74,13 @@ import {
   deactivateIdea,
   deactivateProject,
 } from "../services/dataverseService";
-import { formatDate } from "../utils/formatDate";
+import { formatDate, isOverdue } from "../utils/formatDate";
 import { getParkedItems, parkItem, unparkItem, isItemParked, reorderParkedItems, ParkedItemRef } from "../utils/parkingLot";
 import { useNotification } from "../context/NotificationContext";
 import { getTileBackground, getTileColor, setTileColor, clearTileColor, priorityToColor, priorityToBackground, colorToPriority } from "../utils/tileColors";
 import TileColorPicker from "../components/TileColorPicker";
 import { motion } from "framer-motion";
+import { statusShortLabels, statusColors } from "../utils/taskMeta";
 
 const tileInitial = { opacity: 0, y: 6 };
 const tileAnimate = { opacity: 1, y: 0 };
@@ -88,24 +89,6 @@ const columnInitial = { opacity: 0, y: 10 };
 const columnAnimate = { opacity: 1, y: 0 };
 const columnTransition = { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const };
 
-const statusShortLabels: Record<number, string> = {
-  468510000: "Pondering",
-  468510001: "In Progress",
-  468510002: "Pending Comm.",
-  468510003: "On Hold",
-  468510004: "Wrapping Up",
-  468510005: "Complete",
-};
-
-const statusColors: Record<number, { bg: string; text: string }> = {
-  468510000: { bg: "rgba(156, 163, 175, 0.15)", text: "#9ca3af" },
-  468510001: { bg: "rgba(74, 158, 255, 0.15)", text: "#4a9eff" },
-  468510002: { bg: "rgba(245, 158, 11, 0.15)", text: "#f59e0b" },
-  468510003: { bg: "rgba(234, 179, 8, 0.15)", text: "#eab308" },
-  468510004: { bg: "rgba(34, 211, 238, 0.15)", text: "#22d3ee" },
-  468510005: { bg: "rgba(61, 214, 140, 0.15)", text: "#3dd68c" },
-};
-
 const useStyles = makeStyles({
   container: {
     display: "flex",
@@ -113,6 +96,8 @@ const useStyles = makeStyles({
     ...shorthands.gap("4px"),
     marginTop: "-15px",
     height: "calc(100vh - 68px)",
+    // This page scrolls inside itself, so give back the room the shell leaves for the chat button
+    marginBottom: "-64px",
     overflow: "hidden",
   },
   quickCreateBar: {
@@ -1204,7 +1189,7 @@ export const MyBoard: React.FC = () => {
                         {t.tdvsp_priority === 468510002 && (
                           <span style={{ display: "inline-block", padding: "1px 6px", borderRadius: "4px", fontSize: "9px", fontWeight: 500, backgroundColor: "rgba(248, 113, 113, 0.15)", color: "#f87171", whiteSpace: "nowrap" }}>Top Priority</span>
                         )}
-                        {t.tdvsp_date && new Date(t.tdvsp_date) < new Date() && t.tdvsp_priority !== 468510002 && (
+                        {t.tdvsp_date && isOverdue(t.tdvsp_date, t.tdvsp_taskstatus) && t.tdvsp_priority !== 468510002 && (
                           <span style={{ display: "inline-block", padding: "1px 6px", borderRadius: "4px", fontSize: "9px", fontWeight: 500, backgroundColor: "rgba(245, 158, 11, 0.15)", color: "#f59e0b", whiteSpace: "nowrap" }}>Overdue</span>
                         )}
                       </div>

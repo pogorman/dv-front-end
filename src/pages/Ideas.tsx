@@ -55,6 +55,7 @@ import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/Confirm
 import { useNotification } from "../context/NotificationContext";
 import { priorityToColor, priorityToBackground, colorToPriority } from "../utils/tileColors";
 import TileColorPicker from "../components/TileColorPicker";
+import { priorityShortLabels, priorityColors } from "../utils/taskMeta";
 
 const categoryColors: Record<number, { bg: string; text: string }> = {
   468510000: { bg: "rgba(167, 139, 250, 0.15)", text: "#a78bfa" },
@@ -94,20 +95,6 @@ const categoryOptions: { value: IdeaCategory; label: string }[] = [
   { value: 468510007, label: "App General" },
   { value: 468510008, label: "Other" },
 ];
-
-const priorityColors: Record<number, { bg: string; text: string }> = {
-  468510000: { bg: "rgba(156, 163, 175, 0.15)", text: "#9ca3af" },
-  468510001: { bg: "rgba(245, 158, 11, 0.15)", text: "#f59e0b" },
-  468510002: { bg: "rgba(248, 113, 113, 0.15)", text: "#f87171" },
-  468510003: { bg: "rgba(251, 146, 60, 0.15)", text: "#fb923c" },
-};
-
-const priorityShortLabels: Record<number, string> = {
-  468510000: "Low",
-  468510001: "Eh",
-  468510002: "Top Priority",
-  468510003: "High",
-};
 
 const columnSizes: Record<string, React.CSSProperties> = {
   name: { flex: "3 1 200px", minWidth: 200 },
