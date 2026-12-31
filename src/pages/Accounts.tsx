@@ -49,6 +49,7 @@ import {
 import { Account, Customer, ActionItem, Impact, Idea, MeetingSummary, ideaCategoryLabels, IdeaCategory, TaskStatus, taskStatusLabels, TaskPriority, taskPriorityLabels, taskPriorityOrder, TaskType, taskTypeLabels } from "../types";
 import { formatDate } from "../utils/formatDate";
 import { NotesTimeline } from "../components/NotesTimeline";
+import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
 import {
   getAccounts,
@@ -292,6 +293,7 @@ export const Accounts: React.FC = () => {
   const [loadingRelated, setLoadingRelated] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
     (localStorage.getItem("og-accounts-view-mode") as "list" | "tiles") || "list"
   );
@@ -420,6 +422,7 @@ export const Accounts: React.FC = () => {
       notify("Failed to deactivate account", undefined, "error");
     } finally {
       setSaving(false);
+      setDeactivateTarget(null);
     }
   };
 
@@ -615,7 +618,7 @@ export const Accounts: React.FC = () => {
             size="small"
             title="Deactivate"
             disabled={saving}
-            onClick={() => item.accountid && handleDeactivate(item.accountid)}
+            onClick={() => item.accountid && setDeactivateTarget({ id: item.accountid, name: item.name })}
           />
         </div>
       ),
@@ -1175,6 +1178,13 @@ export const Accounts: React.FC = () => {
           ))}
         </div>
       )}
+
+      <ConfirmDeactivateDialog
+        target={deactivateTarget}
+        saving={saving}
+        onConfirm={handleDeactivate}
+        onCancel={() => setDeactivateTarget(null)}
+      />
     </div>
   );
 };

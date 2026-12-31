@@ -129,7 +129,7 @@ Click the **name** of any record (shown as a blue link) to open its view dialog.
 
 ### Deactivating a Record
 
-- Click the **trash icon** in the grid actions or on dashboard tiles
+- Click the **trash icon** in the list actions or on my board tiles
 - Confirm the deactivation in the dialog
 - Records are deactivated (hidden from lists) rather than permanently deleted
 
@@ -159,7 +159,7 @@ Task management with status, priority, and type tracking. Supports work/personal
 
 ### Personal
 
-Dedicated page for personal action items (task type = Personal). Features a page header with Sparkle icon and a search box for filtering by name. The view/edit dialog includes a notes timeline.
+Dedicated page for personal action items (task type = Personal). Features a page header with Sparkle icon and a search box for filtering by name. Click **New Personal Task** to add one; the type is set for you. The view/edit dialog includes a notes timeline.
 
 ### Ideas
 

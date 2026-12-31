@@ -50,6 +50,7 @@ import {
   getAccounts,
   getProjects,
 } from "../services/dataverseService";
+import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
 
 const renderBadge = (label: string, colors: { bg: string; text: string }) => (
@@ -230,6 +231,7 @@ export const MeetingSummaries: React.FC = () => {
   const [viewingSummary, setViewingSummary] = useState<MeetingSummary | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
     (localStorage.getItem("og-summaries-view-mode") as "list" | "tiles") || "list"
   );
@@ -379,6 +381,7 @@ export const MeetingSummaries: React.FC = () => {
       notify("Failed to deactivate meeting summary", undefined, "error");
     } finally {
       setSaving(false);
+      setDeactivateTarget(null);
     }
   };
 
@@ -459,7 +462,7 @@ export const MeetingSummaries: React.FC = () => {
             title="Deactivate"
             disabled={saving}
             onClick={() =>
-              item.tdvsp_meetingsummaryid && handleDeactivate(item.tdvsp_meetingsummaryid)
+              item.tdvsp_meetingsummaryid && setDeactivateTarget({ id: item.tdvsp_meetingsummaryid, name: item.tdvsp_name })
             }
           />
         </div>
@@ -766,6 +769,13 @@ export const MeetingSummaries: React.FC = () => {
           </DialogBody>
         </DialogSurface>
       </Dialog>
+
+      <ConfirmDeactivateDialog
+        target={deactivateTarget}
+        saving={saving}
+        onConfirm={handleDeactivate}
+        onCancel={() => setDeactivateTarget(null)}
+      />
     </div>
   );
 };

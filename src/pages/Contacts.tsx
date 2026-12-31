@@ -49,6 +49,7 @@ import {
   getAccounts,
   getIdeasByContact,
 } from "../services/dataverseService";
+import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
 
 const renderBadge = (label: string, colors: { bg: string; text: string }) => (
@@ -251,6 +252,7 @@ export const Contacts: React.FC = () => {
   const [loadingRelated, setLoadingRelated] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
     (localStorage.getItem("og-contacts-view-mode") as "list" | "tiles") || "list"
   );
@@ -410,6 +412,7 @@ export const Contacts: React.FC = () => {
       notify("Failed to deactivate contact", undefined, "error");
     } finally {
       setSaving(false);
+      setDeactivateTarget(null);
     }
   };
 
@@ -478,7 +481,7 @@ export const Contacts: React.FC = () => {
             size="small"
             title="Deactivate"
             disabled={saving}
-            onClick={() => item.contactid && handleDeactivate(item.contactid)}
+            onClick={() => item.contactid && setDeactivateTarget({ id: item.contactid, name: `${item.firstname} ${item.lastname}` })}
           />
         </div>
       ),
@@ -812,6 +815,13 @@ export const Contacts: React.FC = () => {
           ))}
         </div>
       )}
+
+      <ConfirmDeactivateDialog
+        target={deactivateTarget}
+        saving={saving}
+        onConfirm={handleDeactivate}
+        onCancel={() => setDeactivateTarget(null)}
+      />
     </div>
   );
 };

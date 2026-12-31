@@ -49,6 +49,7 @@ import {
   getAccounts,
 } from "../services/dataverseService";
 import { NotesTimeline } from "../components/NotesTimeline";
+import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
 import { getTileBackground, getTileColor, setTileColor, clearTileColor } from "../utils/tileColors";
 import TileColorPicker from "../components/TileColorPicker";
@@ -229,6 +230,7 @@ export const Projects: React.FC = () => {
   const [viewingProject, setViewingProject] = useState<Project | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
     (localStorage.getItem("og-projects-view-mode") as "list" | "tiles") || "list"
   );
@@ -368,6 +370,7 @@ export const Projects: React.FC = () => {
       notify("Failed to deactivate project", undefined, "error");
     } finally {
       setSaving(false);
+      setDeactivateTarget(null);
     }
   };
 
@@ -439,7 +442,7 @@ export const Projects: React.FC = () => {
             title="Deactivate"
             disabled={saving}
             onClick={() =>
-              item.tdvsp_projectid && handleDeactivate(item.tdvsp_projectid)
+              item.tdvsp_projectid && setDeactivateTarget({ id: item.tdvsp_projectid, name: item.tdvsp_name })
             }
           />
         </div>
@@ -697,6 +700,13 @@ export const Projects: React.FC = () => {
           </DialogBody>
         </DialogSurface>
       </Dialog>
+
+      <ConfirmDeactivateDialog
+        target={deactivateTarget}
+        saving={saving}
+        onConfirm={handleDeactivate}
+        onCancel={() => setDeactivateTarget(null)}
+      />
     </div>
   );
 };

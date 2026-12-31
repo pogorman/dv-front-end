@@ -554,7 +554,7 @@ The seven record pages (8.3 to 8.9) follow consistent patterns:
 - **Inline edit** in view dialogs — `isEditing` state toggles fields between read-only and editable; `openView` resets edit state to prevent leaking between records
 - **Save progress** — `saving` state disables buttons with spinner during save/update/deactivate, preventing double-submissions
 - **`?new=true` query parameter** to auto-open the create dialog; Tasks, Ideas, and Projects also accept `?view=<id>` to open a record
-- **Deactivate** — the trash button acts immediately, without a confirmation step (only My Board asks first)
+- **Deactivate** — the trash button opens `ConfirmDeactivateDialog`, which names the record and asks before deactivating it
 - **Toast notifications** for success and errors
 - **Loading spinners** and **empty states** with icons
 
@@ -563,7 +563,7 @@ The seven record pages (8.3 to 8.9) follow consistent patterns:
 The landing page (`/`). It shows insights computed in the browser from your active action items. It does not list individual records; that is what My Board is for.
 
 **Layout (top to bottom):**
-1. **Quick Create Bar** — Pill buttons for work, personal, learning, idea, meeting, project, account, and contact. Each one navigates to the matching page with `?new=true`, which opens the create dialog there. The personal button only opens the Personal page, which has no create dialog.
+1. **Quick Create Bar** — Pill buttons for work, personal, learning, idea, meeting, project, account, and contact. Each one navigates to the matching page with `?new=true`, which opens the create dialog there. The personal button opens it on the Personal page, with the type already set.
 2. **KPI Cards** — Total items, completion rate, in progress, and high/top priority.
 3. **Status Breakdown** — SVG donut chart of action items by status, with the total in the center and a legend beside it.
 4. **Priority Distribution** — Horizontal bar chart by priority, with a combined high and top priority count below it.
@@ -684,9 +684,11 @@ Meeting documentation with extended text support.
 
 Dedicated page for personal action items (task type = Personal).
 
-**Main View:** Page header with Sparkle icon and "personal" title, search box for filtering by name, and a list/tile view toggle (remembered as `og-personal-view-mode`, defaults to tiles). List columns: Date, Name (clickable), Status, Priority, Account, Actions. Tiles are tinted by priority, with the same color dots as Tasks. Completed items are hidden. New personal items are created from Tasks or My Board.
+**Main View:** Page header with Sparkle icon and "personal" title, search box for filtering by name, and a list/tile view toggle (remembered as `og-personal-view-mode`, defaults to tiles). List columns: Date, Name (clickable), Status, Priority, Account, Actions. Tiles are tinted by priority, with the same color dots as Tasks. Completed items are hidden.
 
-**View Dialog:** Same inline edit pattern as Tasks — details on the left, Notes Timeline on the right.
+**View Dialog:** Same inline edit pattern as Tasks — details on the left, Notes Timeline on the right. It also has a Deactivate button.
+
+**Forms:** Name (required), Description (textarea), Date (required), Account (dropdown), Status (6-option dropdown), Priority (4-option dropdown). The task type is always Personal. Supports `?new=true`.
 
 ### 8.11 About (`pages/About.tsx`)
 
@@ -890,7 +892,7 @@ The **sidebar** (left) organizes pages into sections:
 
 ### Dashboard
 
-- **Quick Create Bar** — Click a button to go to the matching page with its create dialog open. The personal button opens the Personal page only.
+- **Quick Create Bar** — Click a button to go to the matching page with its create dialog open
 - **KPI Cards** — Total items, completion rate, in progress, and high/top priority
 - **Charts** — Action items by status, priority, task type, and account
 
@@ -923,8 +925,8 @@ The **sidebar** (left) organizes pages into sections:
 - Click **Cancel** to discard changes and return to view mode
 
 **Deactivating a record:**
-- Click the **trash icon** in the list view, or **Deactivate** in the view dialog on the Personal page. This takes effect immediately.
-- My Board tiles also have a trash icon, and ask you to confirm
+- Click the **trash icon** in the list view, on a My Board tile, or **Deactivate** in the view dialog on the Personal page
+- Confirm in the dialog that appears
 - Deactivated records are hidden, not deleted. To see inactive action items, projects, and ideas, use the **A/I** toggle on My Board.
 
 ### Notes & Attachments
@@ -981,6 +983,7 @@ src/
 ├── auth/               # MSAL config (client ID, authority, scopes)
 ├── components/         # Shared components
 │   ├── AppShell.tsx    # Layout shell (sidebar + top bar + main content)
+│   ├── ConfirmDeactivateDialog.tsx # "Are you sure?" dialog for deactivating
 │   ├── CopilotChat.tsx # Floating Copilot Studio chat widget
 │   ├── NotesTimeline.tsx # Reusable notes with attachments
 │   └── TileColorPicker.tsx # Priority/color dots on tiles

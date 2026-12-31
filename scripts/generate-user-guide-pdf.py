@@ -512,7 +512,7 @@ def build_pdf():
     pdf.numbered_item(4, "Click Cancel to discard changes and return to view mode")
 
     pdf.subsection_title("Deactivating a Record")
-    pdf.bullet("Click the trash icon in the grid actions or on dashboard tiles")
+    pdf.bullet("Click the trash icon in the list actions or on my board tiles")
     pdf.bullet("Confirm the deactivation in the dialog")
     pdf.bullet("Records are deactivated (hidden from lists) rather than permanently deleted")
 
@@ -565,8 +565,8 @@ def build_pdf():
     pdf.subsection_title("Personal")
     pdf.body_text(
         "Dedicated page for personal action items (task type = Personal). Features a page header "
-        "with Sparkle icon and a search box for filtering by name. The view/edit dialog includes "
-        "a notes timeline."
+        "with Sparkle icon and a search box for filtering by name. Click New Personal Task to add "
+        "one; the type is set for you. The view/edit dialog includes a notes timeline."
     )
 
     pdf.subsection_title("Ideas")

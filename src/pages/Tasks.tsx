@@ -53,6 +53,7 @@ import {
   getAccounts,
 } from "../services/dataverseService";
 import { NotesTimeline } from "../components/NotesTimeline";
+import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
 
 const useStyles = makeStyles({
@@ -313,6 +314,7 @@ export const Tasks: React.FC = () => {
   const [viewingItem, setViewingItem] = useState<ActionItem | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
     (localStorage.getItem("og-tasks-view-mode") as "list" | "tiles") || "list"
   );
@@ -465,6 +467,7 @@ export const Tasks: React.FC = () => {
       notify("Failed to deactivate task", undefined, "error");
     } finally {
       setSaving(false);
+      setDeactivateTarget(null);
     }
   };
 
@@ -575,8 +578,7 @@ export const Tasks: React.FC = () => {
             title="Deactivate"
             disabled={saving}
             onClick={() =>
-              item.tdvsp_actionitemid &&
-              handleDeactivate(item.tdvsp_actionitemid)
+              item.tdvsp_actionitemid && setDeactivateTarget({ id: item.tdvsp_actionitemid, name: item.tdvsp_name })
             }
           />
         </div>
@@ -1034,6 +1036,13 @@ export const Tasks: React.FC = () => {
           </DialogBody>
         </DialogSurface>
       </Dialog>
+
+      <ConfirmDeactivateDialog
+        target={deactivateTarget}
+        saving={saving}
+        onConfirm={handleDeactivate}
+        onCancel={() => setDeactivateTarget(null)}
+      />
     </div>
   );
 };

@@ -45,7 +45,7 @@ npm test      # Run tests
 - **Save Progress** — All save/update/deactivate operations show spinner and disable buttons to prevent double-submissions
 - **Parking Lot** — Bookmark up to 5 board items for quick access in a lime green bar above the columns (localStorage)
 - **Priority Colors** — Colored dots on task and idea tiles set the priority in Dataverse; on projects and parked items they are a visual label only (localStorage)
-- **Soft Delete** — Records are deactivated (statecode=1) instead of deleted. My Board asks "Are you sure?" first; the other pages deactivate straight away. Notes are the exception and are permanently deleted
+- **Soft Delete** — Records are deactivated (statecode=1) instead of deleted. An "Are you sure?" dialog asks first. Notes are the exception and are permanently deleted
 - **Account View** with 3-column related records layout (contacts, tasks, ideas, impacts, summaries, notes)
 - **Notes & Attachments** on Accounts, Action Items, Ideas, and Projects with file upload and download
 - **Copilot Chat** — floating rocket icon (bottom-right) opens AI assistant connected to Copilot Studio via SSO
@@ -59,7 +59,7 @@ npm test      # Run tests
 ```
 src/
 ├── auth/           # MSAL configuration
-├── components/     # AppShell, CopilotChat, NotesTimeline, TileColorPicker
+├── components/     # AppShell, ConfirmDeactivateDialog, CopilotChat, NotesTimeline, TileColorPicker
 ├── context/        # ThemeContext (dark/light mode), NotificationContext (toasts)
 ├── pages/          # Route pages (Dashboard, MyBoard, Accounts, etc.)
 ├── services/       # dataverseService.ts (Dataverse Web API layer)

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   makeStyles,
   shorthands,
@@ -32,6 +33,7 @@ import {
   createTableColumn,
 } from "@fluentui/react-components";
 import {
+  Add24Regular,
   Edit24Regular,
   Delete24Regular,
   Dismiss24Regular,
@@ -52,10 +54,12 @@ import {
 import {
   getActionItems,
   getAccounts,
+  createActionItem,
   updateActionItem,
   deactivateActionItem,
 } from "../services/dataverseService";
 import { NotesTimeline } from "../components/NotesTimeline";
+import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
 import { formatDate } from "../utils/formatDate";
 import { priorityToColor, priorityToBackground, colorToPriority } from "../utils/tileColors";
@@ -207,6 +211,22 @@ const useStyles = makeStyles({
     borderLeft: "3px solid #22d3ee",
     boxShadow: "none",
   },
+  formGrid: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    ...shorthands.gap("16px"),
+  },
+  formField: {
+    display: "flex",
+    flexDirection: "column",
+    ...shorthands.gap("4px"),
+  },
+  formFieldFull: {
+    display: "flex",
+    flexDirection: "column",
+    ...shorthands.gap("4px"),
+    gridColumn: "1 / -1",
+  },
   viewToggle: {
     display: "flex",
     ...shorthands.gap("2px"),
@@ -245,12 +265,15 @@ const emptyForm = {
 export const Personal: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [items, setItems] = useState<ActionItem[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
 
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [viewDialogOpen, setViewDialogOpen] = useState(false);
   const [viewingItem, setViewingItem] = useState<ActionItem | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -287,6 +310,20 @@ export const Personal: React.FC = () => {
   useEffect(() => {
     loadItems();
   }, [loadItems]);
+
+  // Auto-open new dialog if ?new=true
+  useEffect(() => {
+    if (searchParams.get("new") === "true") {
+      setDialogOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const openNew = () => {
+    setEditingId(null);
+    setFormData(emptyForm);
+    setDialogOpen(true);
+  };
 
   const openView = (item: ActionItem) => {
     setIsEditing(false);
@@ -334,6 +371,22 @@ export const Personal: React.FC = () => {
     return payload;
   };
 
+  const handleSaveNew = async () => {
+    setSaving(true);
+    try {
+      await createActionItem(buildPayload());
+      setDialogOpen(false);
+      setFormData(emptyForm);
+      loadItems();
+      notify("Task created");
+    } catch (err) {
+      console.error("Failed to save task:", err);
+      notify("Failed to save task", undefined, "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSaveEdit = async () => {
     if (!editingId) return;
     setSaving(true);
@@ -358,6 +411,7 @@ export const Personal: React.FC = () => {
     try {
       await deactivateActionItem(id);
       setViewDialogOpen(false);
+      setDeactivateTarget(null);
       await loadItems();
       notify("Task deactivated");
     } catch (err) {
@@ -365,6 +419,7 @@ export const Personal: React.FC = () => {
       notify("Failed to deactivate task", undefined, "error");
     } finally {
       setSaving(false);
+      setDeactivateTarget(null);
     }
   };
 
@@ -461,8 +516,7 @@ export const Personal: React.FC = () => {
             title="Deactivate"
             disabled={saving}
             onClick={() =>
-              item.tdvsp_actionitemid &&
-              handleDeactivate(item.tdvsp_actionitemid)
+              item.tdvsp_actionitemid && setDeactivateTarget({ id: item.tdvsp_actionitemid, name: item.tdvsp_name })
             }
           />
         </div>
@@ -508,6 +562,62 @@ export const Personal: React.FC = () => {
             style={{ minWidth: "auto" }}
           />
         </div>
+        <Dialog open={dialogOpen} onOpenChange={(_, d) => setDialogOpen(d.open)}>
+          <Button appearance="primary" icon={<Add24Regular />} onClick={openNew}>
+            New Personal Task
+          </Button>
+          <DialogSurface style={{ maxWidth: "70vw", width: "70vw" }}>
+            <DialogBody>
+              <DialogTitle>New Personal Task</DialogTitle>
+              <DialogContent>
+                <div className={styles.formGrid}>
+                  <div className={styles.formFieldFull}>
+                    <Label htmlFor="personal-name" required>Name</Label>
+                    <Input id="personal-name" value={formData.tdvsp_name} onChange={(_, d) => setFormData({ ...formData, tdvsp_name: d.value })} placeholder="What needs to be done?" />
+                  </div>
+                  <div className={styles.formFieldFull}>
+                    <Label htmlFor="personal-description">Description</Label>
+                    <Textarea id="personal-description" value={formData.tdvsp_description} onChange={(_, d) => setFormData({ ...formData, tdvsp_description: d.value })} placeholder="Add details about this task..." rows={4} resize="vertical" />
+                  </div>
+                  <div className={styles.formField}>
+                    <Label htmlFor="personal-date" required>Date</Label>
+                    <Input id="personal-date" type="date" value={formData.tdvsp_date} onChange={(_, d) => setFormData({ ...formData, tdvsp_date: d.value })} />
+                  </div>
+                  <div className={styles.formField}>
+                    <Label>Account</Label>
+                    <Dropdown placeholder="Select account" value={accounts.find((a) => a.accountid === formData.customerAccountId)?.name ?? ""} selectedOptions={formData.customerAccountId ? [formData.customerAccountId] : []} onOptionSelect={(_, d) => setFormData({ ...formData, customerAccountId: d.optionValue ?? "" })}>
+                      {accounts.map((a) => (
+                        <Option key={a.accountid} value={a.accountid!}>{a.name}</Option>
+                      ))}
+                    </Dropdown>
+                  </div>
+                  <div className={styles.formField}>
+                    <Label>Status</Label>
+                    <Dropdown placeholder="Select status" value={formData.tdvsp_taskstatus ? (statusShortLabels[Number(formData.tdvsp_taskstatus)] ?? "") : ""} selectedOptions={formData.tdvsp_taskstatus ? [formData.tdvsp_taskstatus] : []} onOptionSelect={(_, d) => setFormData({ ...formData, tdvsp_taskstatus: d.optionValue ?? "" })}>
+                      {Object.entries(taskStatusLabels).map(([val, label]) => (
+                        <Option key={val} value={val}>{label}</Option>
+                      ))}
+                    </Dropdown>
+                  </div>
+                  <div className={styles.formField}>
+                    <Label>Priority</Label>
+                    <Dropdown placeholder="Select priority" value={formData.tdvsp_priority ? (priorityShortLabels[Number(formData.tdvsp_priority)] ?? "") : ""} selectedOptions={formData.tdvsp_priority ? [formData.tdvsp_priority] : []} onOptionSelect={(_, d) => setFormData({ ...formData, tdvsp_priority: d.optionValue ?? "" })}>
+                      {taskPriorityOrder.map((val) => (
+                        <Option key={val} value={String(val)}>{taskPriorityLabels[val]}</Option>
+                      ))}
+                    </Dropdown>
+                  </div>
+                </div>
+              </DialogContent>
+              <DialogActions>
+                <Button appearance="secondary" onClick={() => setDialogOpen(false)}>Cancel</Button>
+                <Button appearance="primary" onClick={handleSaveNew} disabled={saving || !formData.tdvsp_name.trim() || !formData.tdvsp_date}>
+                  {saving ? <><Spinner size="tiny" /> Saving...</> : "Save"}
+                </Button>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
       </div>
 
       {filtered.length === 0 ? (
@@ -682,8 +792,8 @@ export const Personal: React.FC = () => {
               ) : (
                 <>
                   <Button appearance="primary" icon={<Edit24Regular />} onClick={() => viewingItem && openEdit(viewingItem)}>Edit</Button>
-                  <Button appearance="secondary" onClick={() => viewingItem && handleDeactivate(viewingItem.tdvsp_actionitemid!)} disabled={saving}>
-                    {saving ? <><Spinner size="tiny" /> Deactivating...</> : "Deactivate"}
+                  <Button appearance="secondary" onClick={() => viewingItem && setDeactivateTarget({ id: viewingItem.tdvsp_actionitemid!, name: viewingItem.tdvsp_name })} disabled={saving}>
+                    Deactivate
                   </Button>
                 </>
               )}
@@ -691,6 +801,13 @@ export const Personal: React.FC = () => {
           </DialogBody>
         </DialogSurface>
       </Dialog>
+
+      <ConfirmDeactivateDialog
+        target={deactivateTarget}
+        saving={saving}
+        onConfirm={handleDeactivate}
+        onCancel={() => setDeactivateTarget(null)}
+      />
     </div>
   );
 };

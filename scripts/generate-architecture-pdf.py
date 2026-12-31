@@ -592,6 +592,7 @@ def build_pdf():
         ["Component", "File", "Purpose"],
         [
             ["AppShell", "components/AppShell.tsx", "Sidebar nav + top bar + main content area"],
+            ["ConfirmDeactivateDialog", "components/ConfirmDeactivateDialog.tsx", '"Are you sure?" dialog for deactivating a record'],
             ["CopilotChat", "components/CopilotChat.tsx", "Floating AI chat widget (Copilot Studio)"],
             ["NotesTimeline", "components/NotesTimeline.tsx", "Reusable notes with attachments"],
             ["TileColorPicker", "components/TileColorPicker.tsx", "Priority/color dot overlay for tiles"],

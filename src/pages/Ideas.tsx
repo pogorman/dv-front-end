@@ -51,6 +51,7 @@ import {
   getProjects,
 } from "../services/dataverseService";
 import { NotesTimeline } from "../components/NotesTimeline";
+import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
 import { priorityToColor, priorityToBackground, colorToPriority } from "../utils/tileColors";
 import TileColorPicker from "../components/TileColorPicker";
@@ -278,6 +279,7 @@ export const Ideas: React.FC = () => {
   const [viewingIdea, setViewingIdea] = useState<Idea | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "tiles">(() =>
     (localStorage.getItem("og-ideas-view-mode") as "list" | "tiles") || "list"
   );
@@ -389,7 +391,7 @@ export const Ideas: React.FC = () => {
     setSaving(true);
     try { await deactivateIdea(id); loadIdeas(); notify("Idea deactivated"); }
     catch (err) { console.error("Failed to deactivate idea:", err); notify("Failed to deactivate idea", undefined, "error"); }
-    finally { setSaving(false); }
+    finally { setSaving(false); setDeactivateTarget(null); }
   };
 
   const filtered = ideas.filter((idea) => {
@@ -402,7 +404,7 @@ export const Ideas: React.FC = () => {
     createTableColumn({ columnId: "category", compare: (a, b) => (a.tdvsp_category ?? 0) - (b.tdvsp_category ?? 0), renderHeaderCell: () => "Category", renderCell: (item) => { if (item.tdvsp_category == null) return <Text>--</Text>; const label = ideaCategoryLabels[item.tdvsp_category] ?? "--"; const colors = categoryColors[item.tdvsp_category]; return colors ? renderBadge(label, colors) : <Text>{label}</Text>; } }),
     createTableColumn({ columnId: "account", compare: (a, b) => (a.tdvsp_Account?.name ?? "").localeCompare(b.tdvsp_Account?.name ?? ""), renderHeaderCell: () => "Account", renderCell: (item) => (<Text style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={item.tdvsp_Account?.name ?? ""}>{item.tdvsp_Account?.name ?? "--"}</Text>) }),
     createTableColumn({ columnId: "contact", compare: (a, b) => ((a.tdvsp_Contact?.lastname ?? "") + (a.tdvsp_Contact?.firstname ?? "")).localeCompare((b.tdvsp_Contact?.lastname ?? "") + (b.tdvsp_Contact?.firstname ?? "")), renderHeaderCell: () => "Contact", renderCell: (item) => (<Text style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.tdvsp_Contact ? `${item.tdvsp_Contact.firstname} ${item.tdvsp_Contact.lastname}` : "--"}</Text>) }),
-    createTableColumn({ columnId: "actions", renderHeaderCell: () => "", renderCell: (item) => (<div style={{ display: "flex", gap: 4 }}><Button appearance="subtle" icon={<Edit24Regular />} size="small" title="Edit" onClick={() => openEdit(item)} /><Button appearance="subtle" icon={<Delete24Regular />} size="small" title="Deactivate" disabled={saving} onClick={() => item.tdvsp_ideaid && handleDeactivate(item.tdvsp_ideaid)} /></div>) }),
+    createTableColumn({ columnId: "actions", renderHeaderCell: () => "", renderCell: (item) => (<div style={{ display: "flex", gap: 4 }}><Button appearance="subtle" icon={<Edit24Regular />} size="small" title="Edit" onClick={() => openEdit(item)} /><Button appearance="subtle" icon={<Delete24Regular />} size="small" title="Deactivate" disabled={saving} onClick={() => item.tdvsp_ideaid && setDeactivateTarget({ id: item.tdvsp_ideaid, name: item.tdvsp_name })} /></div>) }),
   ];
 
   return (
@@ -502,6 +504,13 @@ export const Ideas: React.FC = () => {
           </DialogBody>
         </DialogSurface>
       </Dialog>
+
+      <ConfirmDeactivateDialog
+        target={deactivateTarget}
+        saving={saving}
+        onConfirm={handleDeactivate}
+        onCancel={() => setDeactivateTarget(null)}
+      />
     </div>
   );
 };
