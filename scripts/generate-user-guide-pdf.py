@@ -351,7 +351,8 @@ def build_pdf():
     pdf.body_text(
         "The top bar has pill-style buttons for creating any record type: work, personal, "
         "learning, idea, meeting, project, account, or contact. Clicking a button navigates to "
-        "the corresponding entity page with the new record dialog pre-opened."
+        "the corresponding entity page with the new record dialog pre-opened. The work, personal, "
+        "and learning buttons each pre-set the task type."
     )
 
     pdf.subsection_title("KPI Cards")

@@ -298,6 +298,12 @@ const emptyForm: FormData = {
   customerAccountId: "",
 };
 
+// Task types that ?new=true&type=<type> can pre-select
+const presetTaskTypes: Record<"work" | "learning", TaskType> = {
+  work: 468510001,
+  learning: 468510002,
+};
+
 export const Tasks: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
@@ -354,6 +360,11 @@ export const Tasks: React.FC = () => {
   // Auto-open new dialog if ?new=true, or view dialog if ?view=<id>
   useEffect(() => {
     if (searchParams.get("new") === "true") {
+      const type = searchParams.get("type");
+      if (type === "work" || type === "learning") {
+        setFormData({ ...emptyForm, tdvsp_tasktype: String(presetTaskTypes[type]) });
+        setTypeFilter(type);
+      }
       setDialogOpen(true);
       setSearchParams({}, { replace: true });
     }

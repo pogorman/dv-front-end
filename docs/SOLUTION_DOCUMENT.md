@@ -563,7 +563,7 @@ The seven record pages (8.3 to 8.9) follow consistent patterns:
 The landing page (`/`). It shows insights computed in the browser from your active action items. It does not list individual records; that is what My Board is for.
 
 **Layout (top to bottom):**
-1. **Quick Create Bar** — Pill buttons for work, personal, learning, idea, meeting, project, account, and contact. Each one navigates to the matching page with `?new=true`, which opens the create dialog there. The personal button opens it on the Personal page, with the type already set.
+1. **Quick Create Bar** — Pill buttons for work, personal, learning, idea, meeting, project, account, and contact. Each one navigates to the matching page with `?new=true`, which opens the create dialog there. The work, personal, and learning buttons also set the task type.
 2. **KPI Cards** — Total items, completion rate, in progress, and high/top priority.
 3. **Status Breakdown** — SVG donut chart of action items by status, with the total in the center and a legend beside it.
 4. **Priority Distribution** — Horizontal bar chart by priority, with a combined high and top priority count below it.
@@ -632,7 +632,7 @@ Task management with status tracking.
 
 **View Dialog:** Two-column layout — Details (name, description, date, status, priority, type, customer, created on) on the left, Notes Timeline on the right
 
-**Forms:** Name (required), Date, Account (dropdown), Task Status (6-option dropdown), Priority (4-option dropdown), Task Type (Personal/Work/Learning dropdown), Description (textarea)
+**Forms:** Name (required), Date, Account (dropdown), Task Status (6-option dropdown), Priority (4-option dropdown), Task Type (Personal/Work/Learning dropdown), Description (textarea). `?new=true&type=work` or `&type=learning` pre-selects the type and switches the list filter to match.
 
 **Task Status Workflow:** Recognized/Pondering → In Progress → Pending Communication → On Hold → Wrapping Up → Complete
 
@@ -892,7 +892,7 @@ The **sidebar** (left) organizes pages into sections:
 
 ### Dashboard
 
-- **Quick Create Bar** — Click a button to go to the matching page with its create dialog open
+- **Quick Create Bar** — Click a button to go to the matching page with its create dialog open. The work, personal, and learning buttons set the task type for you.
 - **KPI Cards** — Total items, completion rate, in progress, and high/top priority
 - **Charts** — Action items by status, priority, task type, and account
 
