@@ -632,7 +632,7 @@ Task management with status tracking.
 
 **View Dialog:** Two-column layout — Details (name, description, date, status, priority, type, customer, created on) on the left, Notes Timeline on the right
 
-**Forms:** Name (required), Date, Account (dropdown), Task Status (6-option dropdown), Priority (4-option dropdown), Task Type (Personal/Work/Learning dropdown), Description (textarea). `?new=true&type=work` or `&type=learning` pre-selects the type and switches the list filter to match.
+**Forms:** Name (required), Date (today if left blank), Account (dropdown), Task Status (6-option dropdown), Priority (4-option dropdown), Task Type (Personal/Work/Learning dropdown), Description (textarea). `?new=true&type=work` or `&type=learning` pre-selects the type and switches the list filter to match.
 
 **Task Status Workflow:** Recognized/Pondering → In Progress → Pending Communication → On Hold → Wrapping Up → Complete
 

@@ -329,7 +329,8 @@ def build_pdf():
         [
             ["insights", "dashboard, my board", "Home, Grid"],
             ["activity", "tasks, personal, ideas, meetings", "CheckboxChecked, Sparkle, LightbulbFilament, PeopleTeam"],
-            ["core", "accounts, contacts, projects, impacts", "Building, Person, Briefcase, Flash"],
+            ["core", "accounts, contacts, projects", "Building, Person, Briefcase"],
+            ["capture", "impacts", "Flash"],
             ["(Bottom)", "about this site", "Info"],
         ],
         [25, 58, 87],

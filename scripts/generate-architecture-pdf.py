@@ -597,7 +597,7 @@ def build_pdf():
             ["NotesTimeline", "components/NotesTimeline.tsx", "Reusable notes with attachments"],
             ["TileColorPicker", "components/TileColorPicker.tsx", "Priority/color dot overlay for tiles"],
             ["ThemeContext", "context/ThemeContext.tsx", "Dark/light mode state + localStorage persistence"],
-            ["dataverseService", "services/dataverseService.ts", "Centralized API layer (37 exported functions)"],
+            ["dataverseService", "services/dataverseService.ts", "Centralized API layer"],
         ],
         [38, 55, 77],
     )
@@ -609,7 +609,7 @@ def build_pdf():
     pdf.bullet("Sets standard OData headers (OData-MaxVersion: 4.0, OData-Version: 4.0)")
     pdf.bullet("POST/PATCH requests include Prefer: return=representation")
     pdf.bullet("Returns parsed JSON for successful responses; null for 204")
-    pdf.bullet("37 exported functions covering CRUD for all 7 entities + annotations + related records")
+    pdf.bullet("Exported functions cover CRUD for all 7 entities + annotations + related records")
 
     # ====================================================================
     # DEPLOYMENT ARCHITECTURE

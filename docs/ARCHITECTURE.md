@@ -263,7 +263,7 @@ MsalProvider                    <- Azure AD context
 | NotesTimeline | `components/NotesTimeline.tsx` | Reusable notes with attachments |
 | TileColorPicker | `components/TileColorPicker.tsx` | Priority/color dot overlay for tiles |
 | ThemeContext | `context/ThemeContext.tsx` | Dark/light mode state + localStorage persistence |
-| dataverseService | `services/dataverseService.ts` | Centralized API layer (37 exported functions) |
+| dataverseService | `services/dataverseService.ts` | Centralized API layer |
 
 ### API Service Layer
 
@@ -273,7 +273,7 @@ All Dataverse calls route through a single `apiRequest` helper in `dataverseServ
 - Sets standard OData headers (`OData-MaxVersion: 4.0`, `OData-Version: 4.0`)
 - POST/PATCH requests include `Prefer: return=representation`
 - Returns parsed JSON for successful responses; `null` for 204
-- 37 exported functions covering CRUD for all 7 entities + annotations + related records
+- Exported functions cover CRUD for all 7 entities + annotations + related records
 
 ---
 

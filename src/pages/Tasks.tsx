@@ -434,7 +434,10 @@ export const Tasks: React.FC = () => {
   const handleSaveNew = async () => {
     setSaving(true);
     try {
-      await createActionItem(buildTaskPayload());
+      const payload = buildTaskPayload();
+      // Blank date means today, in the user's time zone (en-CA formats as YYYY-MM-DD)
+      payload.tdvsp_date = payload.tdvsp_date || new Date().toLocaleDateString("en-CA");
+      await createActionItem(payload);
       setDialogOpen(false);
       setFormData(emptyForm);
       loadItems();
@@ -672,7 +675,7 @@ export const Tasks: React.FC = () => {
                     />
                   </div>
                   <div className={styles.formField}>
-                    <Label required>Date</Label>
+                    <Label>Date</Label>
                     <Input
                       type="date"
                       value={formData.tdvsp_date}

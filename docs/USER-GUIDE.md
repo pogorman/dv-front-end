@@ -22,7 +22,8 @@ The **sidebar** (left) organizes pages into sections. Click the chevron at the t
 |---------|-------|------|
 | **insights** | dashboard, my board | Home, Grid |
 | **activity** | tasks, personal, ideas, meetings | CheckboxChecked, Sparkle, LightbulbFilament, PeopleTeam |
-| **core** | accounts, contacts, projects, impacts | Building, Person, Briefcase, Flash |
+| **core** | accounts, contacts, projects | Building, Person, Briefcase |
+| **capture** | impacts | Flash |
 | *(Bottom)* | about this site | Info |
 
 At the bottom of the sidebar you'll find your avatar, name, and a **Sign out** button.
