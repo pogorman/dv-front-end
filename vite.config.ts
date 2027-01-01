@@ -7,8 +7,6 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   base: "/work/",
   plugins: [react()],
-  // REACT_APP_ is still read so an existing .env keeps working.
-  envPrefix: ["VITE_", "REACT_APP_"],
   server: {
     port: 3000,
     strictPort: true,
