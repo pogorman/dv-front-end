@@ -81,6 +81,8 @@ src/
 ├── test/           # Test helpers: setup.ts, render.tsx (renderInApp), matchMedia.ts (mockScreen, resizeScreen)
 ├── types/          # TypeScript interfaces (index.ts)
 └── utils/          # Helper functions (formatDate.ts, parkingLot.ts, taskMeta.ts, steadyConnection.ts)
+agent/
+└── instructions.md # The Copilot Studio agent's instructions, word for word (see Copilot Studio Integration)
 index.html          # The page Vite builds from (it moved here from public/)
 vite.config.ts      # Build, dev server and test settings: base "/work/", port 3000, output to build/
 docs/
@@ -267,7 +269,9 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 - Floating button: inline SVG rocket (no background/border) — only place the rocket icon is still used
 - Bot avatar & chat header icon: `${import.meta.env.BASE_URL}images/og_logo_white.png`
 
-**What protects the agent:** its own sign-in, set in Copilot Studio (Settings > Security > Authentication: "Authenticate manually", Entra ID). The token endpoint will start a conversation for anyone who has its address, so nothing the agent can read or do should be reachable without that sign-in. As of 31 December 2026 the agent asks for sign-in "as needed", not always. If Web channel security ("Require secured access") is ever turned on in Copilot Studio, the token endpoint stops working and the chat needs a server-side token exchange instead.
+**The agent** is `o'g` (schema name `auto_agent_s82bp`) in the `og-dv` environment. It has one tool, the Microsoft Dataverse MCP Server, and no knowledge sources. Its instructions are kept in `agent/instructions.md`, word for word what is in Copilot Studio (the agent > Overview > Instructions). They tell it which tables My Work uses: a "task" is a row in `tdvsp_actionitem`, not in Dataverse's built-in `task` table. Without them it answered "no tasks" to "What tasks do I have?" (found and fixed 31 December 2026: it searched for "tasks", found the built-in table, and read that). Change the file and the agent together, publish the agent, and ask it the question again. Another agent in the same environment, Compass, also describes itself as the My Work assistant; this app does not use it.
+
+**What protects the agent: nothing yet.** Its sign-in is set in Copilot Studio (Settings > Security > Authentication: "Authenticate manually", Entra ID) to "as needed", and the Dataverse tool runs on the maker's connection (MOD Administrator, a System Administrator), not the user's. So the agent never needs the user's sign-in and never asks for it. On 31 December 2026 a script with no sign-in got a token from the token endpoint, read tasks, created one and deactivated one. Anyone who has the endpoint's address, which is in this public repo, can do the same to anything in `og-dv`. The instructions tell the agent not to delete records or touch tables, but instructions are not a control. The fix is in Copilot Studio and is the owner's to make: see Not done yet. If Web channel security ("Require secured access") is ever turned on in Copilot Studio, the token endpoint stops working and the chat needs a server-side token exchange instead.
 
 **Azure AD App Registration Requirements:**
 - Exposed API scope: `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`
@@ -293,14 +297,16 @@ As of 31 December 2026:
 - **Live.** The redesign (Home with Today and Insights, the status board, the side panel, Ctrl+K, the calmer look) and the bug fixes that went before it are deployed at the live URL. Phase 16 in [docs/HOW-I-WAS-BUILT.md](docs/HOW-I-WAS-BUILT.md) has the full account.
 - **Data.** The seeded demo records were deleted from Dataverse on purpose, so the app opens on its empty first-run state. One portal contact remains in `contacts`.
 - **The last four review suggestions are done** (Phase 17 in the same doc): the app builds with Vite, lists are shared and no longer capped at 100, deactivated records can be restored, the sidebar fits a phone, the chat loads on demand and holds no secret, and `npm run deploy:portal` replaces the manual copy.
+- **The chat answers from the right tables.** The agent had no instructions and read Dataverse's built-in `task` table, so it said there were no tasks. It now has instructions (`agent/instructions.md`), published on 31 December 2026. Checked against live data with test records: open tasks, overdue, personal, finished and deactivated tasks, ideas, meetings, adding a task and deactivating one. It asks before it changes anything and deactivates instead of deleting.
 - **Tests.** 94 tests in 15 files run with `npm test`. They cover the data layer, the hooks, the shell, the chat launcher, the Deactivated page and the deploy checks. The list pages, the side panels, the board and the command bar have no tests of their own yet.
 
 ### Not done yet
 
 For the owner, in Copilot Studio (not in this repo):
 
+- **Close the agent to people who have not signed in. This is the urgent one.** Today anyone with the token endpoint's address can read and change `og-dv` through the agent, as a System Administrator (see Copilot Studio Integration). Two settings, both in Copilot Studio: Settings > Security > Authentication, "Require users to sign in"; and on the Dataverse MCP Server tool, use the end user's credentials instead of the maker's. Neither has been tried with this app. The chat already answers the agent's silent sign-in request (`signin/tokenExchange`), but that path has never run, so test the chat straight after.
 - **Regenerate the agent's Direct Line secrets** (Settings > Security > Web channel security). The old secret was readable in every build published before 31 December 2026. The app no longer uses it, so regenerating breaks nothing here.
-- **Decide whether the agent should always require sign-in.** It is set to "as needed". The token endpoint starts a conversation for anyone who has its address.
+- **Pick a new model for the agent before 15 February 2027.** It runs on Claude Sonnet 4.6, which the cheat sheets' open items list as retiring in Copilot Studio that day. Ask it "What tasks do I have?" again after the change.
 
 Not checked against live data: reading past the first page of 500 rows (covered by tests only; the environment holds too few records).
 
@@ -311,6 +317,8 @@ Smaller things noticed and left alone:
 - `NotesTimeline.tsx` renders note text with `dangerouslySetInnerHTML` and does not sanitize it.
 - The sign-in page (`Login.tsx`) has a hard-coded dark background, so in light mode it is a white card on black.
 - Button wording differs: "Add Account" and "Add Contact" on those two pages, "New ..." everywhere else.
+- The agent's "today" is the UTC date. In the evening in the US it dates a new task tomorrow and can call a task due today overdue.
+- Four conversations with the agent at once got one "GenAIToolPlannerRateLimitReached" error. One at a time never did.
 - A parked record that no longer exists keeps its tile. Opening it shows "couldn't be opened"; the X removes it.
 - `src/pages/Activities.tsx` and `src/pages/Customers.tsx` are not routed, and `public/images/banner-bg.png` is not referenced.
 

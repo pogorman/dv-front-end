@@ -343,7 +343,8 @@ def build_pdf():
         "bugs, and redesigned how it looks and works. That round is Phase 16. Phase 17 "
         "finished the review's remaining suggestions: a new build tool and tests, lists "
         "that load once, a way to restore deactivated records, a sidebar that fits a "
-        "phone, and a chat with no secret in it."
+        "phone, and a chat with no secret in it. Phase 18 found out why the chat's agent "
+        "said there were no tasks, and gave it instructions."
     )
 
     # ====================================================================
@@ -1053,6 +1054,60 @@ def build_pdf():
                 "regenerate the agent's Direct Line secrets in Copilot Studio, since the "
                 "old one was public, and decide whether the agent should require sign-in "
                 "for every conversation."
+            )),
+        ],
+    )
+
+    pdf.phase_box(
+        18, "The Agent's Wrong Answer",
+        "Later on 31 December 2026, the one thing Phase 17 had noticed and not looked "
+        "into: the chat said there were no tasks when there was one.",
+        [
+            ("Prompt pattern:", (
+                '"start on the agent\'s wrong answer."'
+            )),
+            ("How the cause was found:", (
+                "nothing was changed until the cause was known. Copilot Studio saves a "
+                "transcript of every conversation in Dataverse, and the transcript of the "
+                "failed question lists each step the agent took. It searched Dataverse for "
+                '"tasks", was shown Dataverse\'s built-in Task table, read that table, and '
+                "found it empty. My Work keeps its tasks in its own table, which Dataverse "
+                "calls Action Item. The agent had no instructions at all, so nothing told "
+                "it which table the app means."
+            )),
+            ("How the cause was proved:", (
+                "a small script asked the agent the same question the way the app's chat "
+                'does. With three test tasks in the app it answered "no tasks". Asked '
+                "again with one sentence added, naming the right table, it listed all "
+                "three. So the agent and its tool worked; the only thing missing was what "
+                "it had never been told."
+            )),
+            ("The fix:", (
+                "instructions for the agent, kept in agent/instructions.md and published "
+                'to Copilot Studio. They name the app\'s tables, say what "open", '
+                '"overdue" and "waiting on others" mean, tell it to ask before changing '
+                "anything and to deactivate instead of delete, and to answer in short "
+                "lists that fit the chat window. No app code changed."
+            )),
+            ("Checked against live data:", (
+                "open tasks, overdue, personal, finished and deactivated tasks, ideas, "
+                "meetings with none on record, adding a task and deactivating one. Each "
+                "answer was compared with what Dataverse held. Test records were named "
+                '"ZZ TEST" and deleted afterwards.'
+            )),
+            ("Found along the way, and more serious than the bug:", (
+                "the test script never signed in, and the agent answered it anyway, and "
+                "added and deactivated records for it. The agent's Dataverse tool runs on "
+                "its maker's connection, a System Administrator, and the agent asks for "
+                'sign-in only "as needed", which is never. Phase 17 had called sign-in '
+                "the thing that protects the agent and left the setting as a decision. It "
+                "is not a decision any more: until the agent requires sign-in and its "
+                "tool uses the end user's credentials, anyone with the token endpoint's "
+                "address can read and change the environment through it."
+            )),
+            ("Left for the owner:", (
+                "those two settings in Copilot Studio, then a check that the chat still "
+                "works."
             )),
         ],
     )

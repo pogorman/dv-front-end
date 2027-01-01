@@ -130,10 +130,11 @@ There is no animation library. Framer Motion was removed in the December 2026 re
 ### Copilot Agent Security
 
 - No Direct Line secret. The chat asks the agent's token endpoint in Copilot Studio for a short-lived conversation token, and that endpoint needs no secret
-- The token endpoint will start a conversation for anyone who has its address. What protects the agent is its own sign-in (Entra ID, set in Copilot Studio), so nothing the agent can read or do should be reachable before sign-in
+- The token endpoint will start a conversation for anyone who has its address. What should protect the agent is its own sign-in (Entra ID, set in Copilot Studio), so that nothing it can read or do is reachable before sign-in
+- **Open as of 31 December 2026: that sign-in is never asked for.** It is set to "as needed", and the agent's Dataverse tool runs on the maker's connection, not the user's, so nothing needs it. A script with no sign-in read, created and deactivated tasks through the agent. Until the agent requires sign-in and its tool uses the end user's credentials (both set in Copilot Studio), treat everything in the environment as readable and changeable by anyone who has the endpoint's address
 - If Web channel security ("Require secured access") is turned on in Copilot Studio, the token endpoint stops working. The chat would then need a server-side token exchange, which this app does not have
 - The deploy checks stop a build that contains a Direct Line secret exchange from reaching the portal
-- SSO token scoped to bot's custom API -- cannot access Dataverse
+- SSO token scoped to bot's custom API -- cannot access Dataverse. The agent reaches Dataverse through its own tool (section 8), not with this token
 - User identity passed from MSAL account to bot context
 - File uploads disabled in Web Chat
 
@@ -523,6 +524,27 @@ Microsoft Copilot Studio Agent
 3. Web Chat store middleware intercepts and posts token back
 4. Bot validates token and establishes authenticated context
 5. No manual sign-in card or popup shown to the user
+
+This is what the chat is ready to do. As the agent is set up today it never sends the sign-in request, so the exchange has not run (see Copilot Agent Security in section 4).
+
+### How the Agent Reads the Data
+
+The agent has one tool, the Microsoft Dataverse MCP Server, and no knowledge sources. The tool lets it look up a table's columns, run a query, and create or update a record.
+
+Its instructions are in `agent/instructions.md`, word for word what is in Copilot Studio. They say which tables My Work uses and what the app's words mean:
+
+| The user says | The agent reads |
+|---------------|-----------------|
+| task, action item, to-do | `tdvsp_actionitem` |
+| idea | `tdvsp_idea` |
+| project | `tdvsp_project` |
+| meeting | `tdvsp_meetingsummary` |
+| impact | `tdvsp_impact` |
+| account, contact | `account`, `contact` |
+
+They also say what "open", "overdue" and "waiting on others" mean, to ask before changing anything, to deactivate instead of delete, and to answer in short lists that fit the chat window.
+
+Why they are needed: Dataverse has a built-in table called Task, and the app's tasks are in a table called Action Item. With no instructions the agent searched for "tasks", found the built-in table, read it, and answered that there were none. That was found and fixed on 31 December 2026. When the instructions change, change the file and the agent together, publish the agent, and ask it "What tasks do I have?" with a task in the app.
 
 ### Loading on Demand
 

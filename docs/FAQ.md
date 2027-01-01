@@ -220,11 +220,15 @@ Scroll down. Every page now leaves empty space at the bottom, so the last row an
 
 ### Do I need to sign in separately for the chat?
 
-No. The chat uses SSO (Single Sign-On) -- it automatically exchanges your Azure AD token with the Copilot Studio agent. No additional sign-in is needed.
+No. You are never shown a sign-in for the chat. The app is ready to pass your sign-in to the Copilot Studio agent without a prompt (single sign-on), but as the agent is set up today it does not ask for it.
 
 ### Can the chat access my Dataverse data?
 
-The SSO token given to the bot is scoped to the bot's custom API only. It cannot directly access Dataverse data. The bot has its own knowledge sources and capabilities configured in Copilot Studio.
+Yes. The agent reads your tasks, ideas, projects, meetings, impacts, accounts and contacts from Dataverse, and can add or change them when you ask. It asks before it changes anything, and it deactivates a record instead of deleting it. It does this through its own Dataverse tool in Copilot Studio, using the connection of the person who built the agent, not your sign-in.
+
+### The chat said I have no tasks, but I do. Why?
+
+That was a fault, fixed on 31 December 2026. Dataverse has a built-in table called Task, and My Work keeps its tasks in its own table. The agent had never been told which one to use, so it read the empty built-in one. Its instructions now name My Work's tables. They are in `agent/instructions.md`.
 
 ### How do I reset the chat conversation?
 
@@ -232,7 +236,7 @@ Click the **reset button** (circular arrow icon) in the chat header, next to the
 
 ### Is there a secret or key for the chat in the app?
 
-No. The app used to carry a Direct Line secret in its JavaScript, where anyone could read it. It was removed in December 2026. The chat now asks the Copilot Studio agent's own token endpoint for a short-lived token for one conversation, and that needs no secret. What the agent will do for you is decided by your sign-in.
+No. The app used to carry a Direct Line secret in its JavaScript, where anyone could read it. It was removed in December 2026. The chat now asks the Copilot Studio agent's own token endpoint for a short-lived token for one conversation, and that needs no secret. What the agent will do for a caller is meant to be decided by the agent's own sign-in, which is set in Copilot Studio. As of 31 December 2026 the agent does not yet ask for it, so that setting needs turning on.
 
 ### What if the chat isn't responding?
 

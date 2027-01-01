@@ -8,7 +8,7 @@
 
 My Work is a React single-page application built almost entirely through conversations with Claude Code. The human (O'G) provided direction, design taste, and Dataverse domain knowledge. Claude wrote the code, built the components, and iterated on the design. The result is an internal business tool that manages customer data in Microsoft Dataverse with a custom UI, dark/light theming, and an embedded Copilot Studio AI assistant.
 
-In December 2026 a newer Claude model reviewed the finished app, fixed a set of bugs, and redesigned how it looks and works. That round is Phase 16. Phase 17 finished the review's remaining suggestions: a new build tool and tests, lists that load once, a way to restore deactivated records, a sidebar that fits a phone, and a chat with no secret in it.
+In December 2026 a newer Claude model reviewed the finished app, fixed a set of bugs, and redesigned how it looks and works. That round is Phase 16. Phase 17 finished the review's remaining suggestions: a new build tool and tests, lists that load once, a way to restore deactivated records, a sidebar that fits a phone, and a chat with no secret in it. Phase 18 found out why the chat's agent said there were no tasks, and gave it instructions.
 
 ---
 
@@ -289,6 +289,18 @@ On 31 December 2026, in a fresh session, the four suggestions left over from the
 - **Checked in the running app, against live Dataverse:** moving between five pages made no requests and showed no spinner; deactivate, Undo, the Deactivated page, and Restore from the panel; a simulated outage with an empty list and with rows already showing; the shell and the chat at phone width; the skip link by keyboard; and a real question to the agent, answered with no sign-in card and no call to the old secret exchange. Test records were named "ZZ TEST" and deleted afterwards.
 - **Not checked live:** reading past the first 500 rows. The environment does not hold that many records, so paging is covered by tests only.
 - **Left for the owner:** regenerate the agent's Direct Line secrets in Copilot Studio, since the old one was public, and decide whether the agent should require sign-in for every conversation.
+
+### Phase 18: The Agent's Wrong Answer
+
+Later on 31 December 2026, the one thing Phase 17 had noticed and not looked into: the chat said there were no tasks when there was one.
+
+- **Prompt pattern:** "start on the agent's wrong answer."
+- **How the cause was found:** nothing was changed until the cause was known. Copilot Studio saves a transcript of every conversation in Dataverse, and the transcript of the failed question lists each step the agent took. It searched Dataverse for "tasks", was shown Dataverse's built-in Task table, read that table, and found it empty. My Work keeps its tasks in its own table, which Dataverse calls Action Item. The agent had no instructions at all, so nothing told it which table the app means.
+- **How the cause was proved:** a small script asked the agent the same question the way the app's chat does. With three test tasks in the app it answered "no tasks". Asked again with one sentence added, naming the right table, it listed all three. So the agent and its tool worked; the only thing missing was what it had never been told.
+- **The fix:** instructions for the agent, kept in `agent/instructions.md` and published to Copilot Studio. They name the app's tables, say what "open", "overdue" and "waiting on others" mean, tell it to ask before changing anything and to deactivate instead of delete, and to answer in short lists that fit the chat window. No app code changed.
+- **Checked against live data:** open tasks, overdue, personal, finished and deactivated tasks, ideas, meetings with none on record, adding a task and deactivating one. Each answer was compared with what Dataverse held. Test records were named "ZZ TEST" and deleted afterwards.
+- **Found along the way, and more serious than the bug:** the test script never signed in, and the agent answered it anyway, and added and deactivated records for it. The agent's Dataverse tool runs on its maker's connection, a System Administrator, and the agent asks for sign-in only "as needed", which is never. Phase 17 had called sign-in the thing that protects the agent and left the setting as a decision. It is not a decision any more: until the agent requires sign-in and its tool uses the end user's credentials, anyone with the token endpoint's address can read and change the environment through it.
+- **Left for the owner:** those two settings in Copilot Studio, then a check that the chat still works.
 
 ---
 

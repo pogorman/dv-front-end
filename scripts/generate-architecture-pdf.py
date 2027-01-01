@@ -495,8 +495,17 @@ def build_pdf():
     )
     pdf.bullet(
         "The token endpoint will start a conversation for anyone who has its address. What "
-        "protects the agent is its own sign-in (Entra ID, set in Copilot Studio), so nothing "
-        "the agent can read or do should be reachable before sign-in"
+        "should protect the agent is its own sign-in (Entra ID, set in Copilot Studio), so "
+        "that nothing it can read or do is reachable before sign-in"
+    )
+    pdf.bullet(
+        'It is set to "as needed", and the agent\'s Dataverse tool runs on the maker\'s '
+        "connection, not the user's, so nothing needs it. A script with no sign-in read, "
+        "created and deactivated tasks through the agent. Until the agent requires sign-in "
+        "and its tool uses the end user's credentials (both set in Copilot Studio), treat "
+        "everything in the environment as readable and changeable by anyone who has the "
+        "endpoint's address",
+        bold_lead="Open as of 31 December 2026: that sign-in is never asked for."
     )
     pdf.bullet(
         'If Web channel security ("Require secured access") is turned on in Copilot Studio, '
@@ -507,7 +516,10 @@ def build_pdf():
         "The deploy checks stop a build that contains a Direct Line secret exchange from "
         "reaching the portal"
     )
-    pdf.bullet("SSO token scoped to bot's custom API -- cannot access Dataverse")
+    pdf.bullet(
+        "SSO token scoped to bot's custom API -- cannot access Dataverse. The agent reaches "
+        "Dataverse through its own tool (section 8), not with this token"
+    )
     pdf.bullet("User identity passed from MSAL account to bot context")
     pdf.bullet("File uploads disabled in Web Chat")
 
@@ -1056,6 +1068,47 @@ def build_pdf():
     pdf.numbered_item(3, "Web Chat store middleware intercepts and posts token back")
     pdf.numbered_item(4, "Bot validates token and establishes authenticated context")
     pdf.numbered_item(5, "No manual sign-in card or popup shown to the user")
+    pdf.body_text(
+        "This is what the chat is ready to do. As the agent is set up today it never sends "
+        "the sign-in request, so the exchange has not run (see Copilot Agent Security in "
+        "section 4)."
+    )
+
+    pdf.subsection_title("How the Agent Reads the Data", keep=45)
+    pdf.body_text(
+        "The agent has one tool, the Microsoft Dataverse MCP Server, and no knowledge "
+        "sources. The tool lets it look up a table's columns, run a query, and create or "
+        "update a record."
+    )
+    pdf.body_text(
+        "Its instructions are in agent/instructions.md, word for word what is in Copilot "
+        "Studio. They say which tables My Work uses and what the app's words mean:"
+    )
+    pdf.styled_table(
+        ["The user says", "The agent reads"],
+        [
+            ["task, action item, to-do", "tdvsp_actionitem"],
+            ["idea", "tdvsp_idea"],
+            ["project", "tdvsp_project"],
+            ["meeting", "tdvsp_meetingsummary"],
+            ["impact", "tdvsp_impact"],
+            ["account, contact", "account, contact"],
+        ],
+        [70, 70],
+    )
+    pdf.body_text(
+        'They also say what "open", "overdue" and "waiting on others" mean, to ask before '
+        "changing anything, to deactivate instead of delete, and to answer in short lists "
+        "that fit the chat window."
+    )
+    pdf.body_text(
+        "Why they are needed: Dataverse has a built-in table called Task, and the app's "
+        "tasks are in a table called Action Item. With no instructions the agent searched "
+        'for "tasks", found the built-in table, read it, and answered that there were '
+        "none. That was found and fixed on 31 December 2026. When the instructions change, "
+        "change the file and the agent together, publish the agent, and ask it "
+        '"What tasks do I have?" with a task in the app.'
+    )
 
     pdf.subsection_title("Loading on Demand", keep=45)
     pdf.body_text(
