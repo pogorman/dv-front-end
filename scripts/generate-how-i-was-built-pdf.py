@@ -1283,6 +1283,13 @@ def build_pdf():
                 "breaks that the panel tests judge were run again against the steadied tests, "
                 "and all 253 were caught again."
             )),
+            ("Deployed the same day,", (
+                "and checked on the live site with test records, which were deleted "
+                "afterwards. An impact saved with no date was dated 1 January 2027, and a "
+                "deactivated task showed its note with nothing to add or delete one with. The "
+                "message for notes that can't be loaded was checked on a local copy, by "
+                "making the notes request fail."
+            )),
         ],
     )
 
