@@ -233,6 +233,8 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
         a.download = data.filename;
         a.click();
         URL.revokeObjectURL(url);
+      } else {
+        notify("Couldn't download the file", "The file has no content.", "error");
       }
     } catch (err) {
       console.error("Failed to download attachment:", err);

@@ -320,6 +320,18 @@ describe("a note's file", () => {
 
     expect(await screen.findByText("Couldn't download the file")).toBeInTheDocument();
   });
+
+  it("says the file has no content when it comes back empty, and downloads nothing", async () => {
+    vi.mocked(service.getAnnotationWithBody).mockResolvedValue({ ...withFile });
+    const followed = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderNotes();
+
+    fireEvent.click(await screen.findByText("costs.txt"));
+
+    expect(await screen.findByText("Couldn't download the file")).toBeInTheDocument();
+    expect(screen.getByText("The file has no content.")).toBeInTheDocument();
+    expect(followed).not.toHaveBeenCalled();
+  });
 });
 
 describe("the notes of a deactivated record", () => {

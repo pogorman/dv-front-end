@@ -436,7 +436,7 @@ const ContactsSection: React.FC<SectionProps> = ({ accountId, accountName, canAd
         title={`Add Contact to ${accountName}`}
         open={adding}
         saving={saving}
-        canSave={!!form.firstname && !!form.lastname}
+        canSave={!!form.firstname.trim() && !!form.lastname.trim()}
         onSave={handleAdd}
         onClose={() => setAdding(false)}
       >
@@ -513,7 +513,7 @@ const TasksSection: React.FC<SectionProps> = ({ accountId, accountName, canAdd }
         title={`Add Task to ${accountName}`}
         open={adding}
         saving={saving}
-        canSave={!!form.tdvsp_name}
+        canSave={!!form.tdvsp_name.trim()}
         onSave={handleAdd}
         onClose={() => setAdding(false)}
       >
@@ -599,7 +599,7 @@ const IdeasSection: React.FC<SectionProps> = ({ accountId, accountName, canAdd }
         title={`Add Idea to ${accountName}`}
         open={adding}
         saving={saving}
-        canSave={!!form.tdvsp_name}
+        canSave={!!form.tdvsp_name.trim()}
         onSave={handleAdd}
         onClose={() => setAdding(false)}
       >
@@ -666,7 +666,7 @@ const ImpactsSection: React.FC<SectionProps> = ({ accountId, accountName, canAdd
         title={`Add Impact to ${accountName}`}
         open={adding}
         saving={saving}
-        canSave={!!form.tdvsp_name}
+        canSave={!!form.tdvsp_name.trim()}
         onSave={handleAdd}
         onClose={() => setAdding(false)}
       >
@@ -729,7 +729,7 @@ const MeetingsSection: React.FC<SectionProps> = ({ accountId, accountName, canAd
         title={`Add Meeting to ${accountName}`}
         open={adding}
         saving={saving}
-        canSave={!!form.tdvsp_name}
+        canSave={!!form.tdvsp_name.trim()}
         onSave={handleAdd}
         onClose={() => setAdding(false)}
       >

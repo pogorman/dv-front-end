@@ -349,7 +349,7 @@ export const Accounts: React.FC = () => {
                 <Button appearance="secondary" onClick={() => setDialogOpen(false)}>
                   Cancel
                 </Button>
-                <Button appearance="primary" onClick={handleSaveNew} disabled={saving || !name}>
+                <Button appearance="primary" onClick={handleSaveNew} disabled={saving || !name.trim()}>
                   {saving ? <><Spinner size="tiny" /> Saving...</> : "Save"}
                 </Button>
               </DialogActions>

@@ -362,8 +362,8 @@ const cases: PageCase[] = [
     deactivate: vi.mocked(service.deactivateAccount),
     activate: vi.mocked(service.activateAccount),
     create: vi.mocked(service.createAccount),
-    // The only field is the name, so not enough is nothing at all
-    notEnough: () => {},
+    // The only field is the name, and spaces are not a name
+    notEnough: () => typeInto(inNewForm().getByLabelText(/^Account Name/), "   "),
     fillNew: () => typeInto(inNewForm().getByLabelText(/^Account Name/), "Tailspin Toys"),
     typed: "Tailspin Toys",
     created: { name: "Tailspin Toys" },

@@ -1385,6 +1385,15 @@ describe.each(adds)("adding a $what from the account panel", (a) => {
     expect(saveButton(form)).toBeDisabled();
   });
 
+  it("keeps Save off when what it needs is only spaces", async () => {
+    const form = await openForm();
+
+    a.fillLeast(form);
+    typeIn(form, new RegExp(`^${a.needs}`), "   ");
+
+    expect(saveButton(form)).toBeDisabled();
+  });
+
   it("adds it to this account with everything that was filled in, says so, closes the form and lists them again", async () => {
     const form = await openForm();
 
@@ -1450,6 +1459,17 @@ describe("the Add Contact and Add Meeting forms", () => {
     fireEvent.click(await within(panel).findByRole("button", { name: "Add contact" }));
     const form = await findModal("Add Contact to Fabrikam");
 
+    typeIn(form, /^Last Name/, "Nair");
+
+    expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("does not take spaces for a contact's first name", async () => {
+    const panel = await openAccount();
+    fireEvent.click(await within(panel).findByRole("button", { name: "Add contact" }));
+    const form = await findModal("Add Contact to Fabrikam");
+
+    typeIn(form, /^First Name/, "   ");
     typeIn(form, /^Last Name/, "Nair");
 
     expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
