@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import {
   makeStyles,
+  mergeClasses,
   tokens,
   shorthands,
   Button,
@@ -50,6 +51,7 @@ import { RecordPanelProvider } from "../context/RecordPanelContext";
 import { RecordPanelHost } from "../panels/RecordPanelHost";
 import { CommandBar } from "./CommandBar";
 import { CopilotChat } from "./CopilotChat";
+import { NARROW_SCREEN, useMediaQuery } from "../hooks/useMediaQuery";
 
 const SIDEBAR_WIDTH = 188;
 const SIDEBAR_COLLAPSED = 48;
@@ -76,6 +78,49 @@ const useStyles = makeStyles({
   sidebarCollapsed: {
     width: `${SIDEBAR_COLLAPSED}px`,
     minWidth: `${SIDEBAR_COLLAPSED}px`,
+  },
+  // On a phone the open sidebar lies over the page instead of squeezing it
+  sidebarOverlay: {
+    position: "fixed",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 1100,
+    boxShadow: tokens.shadow28,
+    overflowY: "auto",
+  },
+  // Holds the closed sidebar's place while the open one floats above
+  railSpace: {
+    width: `${SIDEBAR_COLLAPSED}px`,
+    minWidth: `${SIDEBAR_COLLAPSED}px`,
+  },
+  scrim: {
+    position: "fixed",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 1099,
+    backgroundColor: "rgba(0, 0, 0, 0.45)",
+  },
+  // First stop for the Tab key; out of sight until it has focus
+  skipLink: {
+    position: "absolute",
+    top: "8px",
+    left: "8px",
+    zIndex: 1200,
+    ...shorthands.padding("8px", "12px"),
+    ...shorthands.borderRadius("6px"),
+    backgroundColor: tokens.colorNeutralBackground1,
+    color: tokens.colorBrandForeground1,
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
+    fontSize: "13px",
+    fontWeight: "600",
+    textDecorationLine: "none",
+    transform: "translateY(-200%)",
+    ":focus": {
+      transform: "translateY(0)",
+    },
   },
   sidebarHeader: {
     display: "flex",
@@ -124,6 +169,10 @@ const useStyles = makeStyles({
       backgroundColor: tokens.colorNeutralBackground1Hover,
       color: tokens.colorNeutralForeground1,
     },
+    ":focus-visible": {
+      outline: `2px solid ${tokens.colorStrokeFocus2}`,
+      outlineOffset: "-2px",
+    },
   },
   navItemActive: {
     backgroundColor: tokens.colorBrandBackground2,
@@ -152,6 +201,11 @@ const useStyles = makeStyles({
     overflow: "hidden",
     whiteSpace: "nowrap",
   },
+  // The closed sidebar is only wide enough for the avatar itself
+  userAreaCollapsed: {
+    ...shorthands.padding("8px", "2px"),
+    justifyContent: "center",
+  },
   mainContent: {
     flexGrow: 1,
     display: "flex",
@@ -173,6 +227,10 @@ const useStyles = makeStyles({
     // Lets the last row scroll clear of the floating chat button
     paddingBottom: "84px",
     overflow: "auto",
+    // Focused only by the skip link; the page itself needs no ring
+    ":focus": {
+      outlineStyle: "none",
+    },
   },
   themeToggle: {
     display: "flex",
@@ -387,7 +445,10 @@ export const AppShell: React.FC = () => {
   const location = useLocation();
   const { instance, accounts } = useMsal();
   const { isDark, toggleTheme } = useTheme();
-  const [expanded, setExpanded] = useState(true);
+  const isNarrow = useMediaQuery(NARROW_SCREEN);
+  const [expanded, setExpanded] = useState(!isNarrow);
+  // On a phone the open sidebar floats over the page
+  const isOverlay = isNarrow && expanded;
   const [isCommandBarOpen, setIsCommandBarOpen] = useState(false);
   const shortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318K" : "Ctrl K";
 
@@ -407,13 +468,57 @@ export const AppShell: React.FC = () => {
     instance.logoutRedirect();
   };
 
+  // Close the sidebar when the screen becomes narrow, open it when there is room again
+  useEffect(() => {
+    setExpanded(!isNarrow);
+  }, [isNarrow]);
+
+  // Escape closes the sidebar while it is lying over the page
+  useEffect(() => {
+    if (!isOverlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOverlay]);
+
+  const goTo = (path: string) => {
+    navigate(path);
+    // On a phone, get the sidebar out of the way of the page that was asked for
+    if (isNarrow) setExpanded(false);
+  };
+
   return (
     <NotificationProvider>
     <RecordPanelProvider>
     <div className={styles.root}>
+      {/* The router owns the # part of the address, so this moves focus itself instead of following the link */}
+      <a
+        className={styles.skipLink}
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
+        Skip to content
+      </a>
+
       {/* Sidebar */}
+      {isOverlay && (
+        <>
+          <div className={styles.railSpace} />
+          <div className={styles.scrim} data-testid="sidebar-scrim" onClick={() => setExpanded(false)} />
+        </>
+      )}
       <nav
-        className={`${styles.sidebar} ${expanded ? styles.sidebarExpanded : styles.sidebarCollapsed}`}
+        aria-label="Main"
+        className={mergeClasses(
+          styles.sidebar,
+          expanded ? styles.sidebarExpanded : styles.sidebarCollapsed,
+          isOverlay && styles.sidebarOverlay
+        )}
       >
         <div className={styles.sidebarHeader}>
           <div className={styles.brandArea}>
@@ -432,6 +537,8 @@ export const AppShell: React.FC = () => {
             icon={expanded ? <ChevronLeft24Regular /> : <Navigation24Regular />}
             onClick={() => setExpanded(!expanded)}
             size="small"
+            aria-label={expanded ? "Close navigation" : "Open navigation"}
+            aria-expanded={expanded}
           />
         </div>
 
@@ -454,7 +561,8 @@ export const AppShell: React.FC = () => {
                   >
                     <button
                       className={`${styles.navItem} ${isActive ? styles.navItemActive : ""}`}
-                      onClick={() => navigate(item.path)}
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() => goTo(item.path)}
                     >
                       <span className={styles.navIcon}>
                         {isActive ? item.iconActive : item.icon}
@@ -471,7 +579,7 @@ export const AppShell: React.FC = () => {
         <Divider />
 
         <div className={styles.bottomSection}>
-          <div className={styles.userArea}>
+          <div className={mergeClasses(styles.userArea, !expanded && styles.userAreaCollapsed)}>
             <Avatar name={displayName} initials={initials} size={32} color="brand" />
             {expanded && (
               <div style={{ overflow: "hidden" }}>
@@ -529,7 +637,7 @@ export const AppShell: React.FC = () => {
             </div>
           </div>
         </header>
-        <main className={styles.pageContent}>
+        <main id="main-content" tabIndex={-1} className={styles.pageContent}>
           <Outlet />
         </main>
       </div>
