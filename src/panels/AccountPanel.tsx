@@ -461,7 +461,7 @@ const ContactsSection: React.FC<SectionProps> = ({ accountId, accountName, canAd
           <Input type="email" value={form.emailaddress1} onChange={(_, d) => setForm({ ...form, emailaddress1: d.value })} />
         </Field>
         <Field label="Phone">
-          <Input value={form.telephone1} onChange={(_, d) => setForm({ ...form, telephone1: d.value })} />
+          <Input type="tel" value={form.telephone1} onChange={(_, d) => setForm({ ...form, telephone1: d.value })} />
         </Field>
         <Field label="Job Title">
           <Input value={form.jobtitle} onChange={(_, d) => setForm({ ...form, jobtitle: d.value })} />

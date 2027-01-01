@@ -1522,6 +1522,14 @@ describe("the Add Contact and Add Meeting forms", () => {
     });
   });
 
+  it("asks for a contact's phone in a phone box, as New Contact does", async () => {
+    const panel = await openAccount();
+    fireEvent.click(await within(panel).findByRole("button", { name: "Add contact" }));
+    const form = await findModal("Add Contact to Fabrikam");
+
+    expect(within(form).getByLabelText("Phone")).toHaveAttribute("type", "tel");
+  });
+
   it("counts the characters of a meeting's summary", async () => {
     const panel = await openAccount();
     fireEvent.click(await within(panel).findByRole("button", { name: "Add meeting" }));
