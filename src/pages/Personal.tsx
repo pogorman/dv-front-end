@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   makeStyles,
@@ -49,8 +49,6 @@ import {
   taskPriorityOrder,
 } from "../types";
 import {
-  getActionItems,
-  getAccounts,
   createActionItem,
   updateActionItem,
   deactivateActionItem,
@@ -58,7 +56,12 @@ import {
 import { PriorityChoice, StatusChoice } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { LoadFailed, RefreshFailed } from "../components/LoadFailed";
+import { lists } from "../data/records";
+import { useList } from "../hooks/useList";
+import { useAccounts } from "../hooks/useLookups";
+import { useRecordState } from "../hooks/useRecordState";
 import { unparkItem } from "../utils/parkingLot";
 import { formatDate, isOverdue } from "../utils/formatDate";
 import { COMPLETE_STATUS, PERSONAL_TYPE, statusShortLabels, priorityShortLabels } from "../utils/taskMeta";
@@ -202,12 +205,20 @@ const emptyForm = {
 export const Personal: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { announceDeactivated } = useRecordState();
   const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [items, setItems] = useState<ActionItem[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: tasks, setItems, loading, failed, reload } = useList(lists.tasks);
+  const accounts = useAccounts();
+  // Personal tasks that aren't complete, soonest first
+  const items = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.tdvsp_tasktype === PERSONAL_TYPE && t.tdvsp_taskstatus !== COMPLETE_STATUS)
+        .sort((a, b) => new Date(a.tdvsp_date).getTime() - new Date(b.tdvsp_date).getTime()),
+    [tasks]
+  );
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
 
@@ -222,41 +233,6 @@ export const Personal: React.FC = () => {
     setViewMode(mode);
     localStorage.setItem("og-personal-view-mode", mode);
   };
-
-  // quiet = refresh in place, without swapping the list for a spinner
-  const loadItems = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      const allItems = await getActionItems();
-      // Personal tasks that aren't complete, soonest first
-      const personal = allItems
-        .filter((t) => t.tdvsp_tasktype === PERSONAL_TYPE && t.tdvsp_taskstatus !== COMPLETE_STATUS)
-        .sort((a, b) => new Date(a.tdvsp_date).getTime() - new Date(b.tdvsp_date).getTime());
-      setItems(personal);
-    } catch (err) {
-      console.error("Failed to load personal items:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadAccounts = useCallback(async () => {
-    try {
-      const data = await getAccounts();
-      setAccounts(data);
-    } catch (err) {
-      console.error("Failed to load accounts:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadItems();
-    loadAccounts();
-  }, [loadItems, loadAccounts]);
-
-  // A task was changed in the side panel or on another page
-  useDataChanged(["task"], () => loadItems(true));
-  useDataChanged(["account"], loadAccounts);
 
   // Auto-open the new dialog if ?new=true, or the task's panel if ?view=<id>
   useEffect(() => {
@@ -309,7 +285,6 @@ export const Personal: React.FC = () => {
       await createActionItem(buildPayload());
       setDialogOpen(false);
       setFormData(emptyForm);
-      loadItems();
       notifyDataChanged("task");
       notify("Task created");
     } catch (err) {
@@ -346,9 +321,8 @@ export const Personal: React.FC = () => {
       // A deactivated record leaves the parking lot too
       unparkItem(id);
       notifyDataChanged("parking");
-      loadItems(true);
       notifyDataChanged("task");
-      notify("Task deactivated");
+      announceDeactivated("task", id);
     } catch (err) {
       console.error("Failed to deactivate task:", err);
       notify("Failed to deactivate task", undefined, "error");
@@ -524,10 +498,13 @@ export const Personal: React.FC = () => {
         </Dialog>
       </div>
 
+      {failed && tasks.length > 0 && <RefreshFailed what="tasks" onRetry={reload} />}
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
           <Spinner label="Loading personal tasks..." />
         </div>
+      ) : failed && tasks.length === 0 ? (
+        <LoadFailed what="tasks" onRetry={reload} />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
           <Subtitle1>{items.length === 0 ? "No personal tasks yet" : "No personal tasks match"}</Subtitle1>

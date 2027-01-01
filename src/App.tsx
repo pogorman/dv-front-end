@@ -36,6 +36,7 @@ import { Projects } from "./pages/Projects";
 import { MeetingSummaries } from "./pages/MeetingSummaries";
 import { LoginPage } from "./pages/Login";
 import { About } from "./pages/About";
+import { Deactivated } from "./pages/Deactivated";
 
 // Brand color ramp based on reference accent blue #4a9eff
 const ogBrand: BrandVariants = {
@@ -191,6 +192,7 @@ const ThemedApp: React.FC = () => {
                 <Route path="/personal" element={<Personal />} />
                 <Route path="/projects" element={<Projects />} />
                 <Route path="/summaries" element={<MeetingSummaries />} />
+                <Route path="/deactivated" element={<Deactivated />} />
                 <Route path="/about" element={<About />} />
               </Route>
             </Routes>

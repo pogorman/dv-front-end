@@ -11,8 +11,6 @@ import {
   Field,
   Input,
   Link,
-  MessageBar,
-  MessageBarBody,
   Option,
   Spinner,
   Textarea,
@@ -38,7 +36,7 @@ import {
   createImpact,
   createMeetingSummary,
   deactivateAccount,
-  getAccount,
+  
   getActionItemsByAccount,
   getContactsByAccount,
   getIdeasByAccount,
@@ -54,6 +52,8 @@ import { useNotification } from "../context/NotificationContext";
 import { RecordType, notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
 import { useAccounts } from "../hooks/useLookups";
 import { formatDate, isOverdue } from "../utils/formatDate";
+import { DeactivatedNotice } from "../components/DeactivatedNotice";
+import { useRecord } from "../hooks/useRecord";
 import { PanelProps } from "./panelTypes";
 
 const useStyles = makeStyles({
@@ -763,27 +763,7 @@ const MeetingsSection: React.FC<SectionProps> = ({ accountId, accountName, canAd
 export const AccountPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
   const styles = useStyles();
   const accounts = useAccounts();
-  const [account, setAccount] = useState<Account | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let current = true;
-    setLoading(true);
-    getAccount(id)
-      .then((loaded) => {
-        if (current) setAccount(loaded);
-      })
-      .catch((err) => {
-        console.error("Failed to load account:", err);
-        if (current) setAccount(null);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [id]);
+  const { record: account, setRecord: setAccount, loading } = useRecord("account", id);
 
   // Save one field, keep the panel in step, and let open lists refresh
   const save = async (changes: AccountChanges, shown: Partial<Account>) => {
@@ -835,9 +815,11 @@ export const AccountPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
       {account && (
         <>
           {inactive && (
-            <MessageBar intent="warning">
-              <MessageBarBody>This account is deactivated, so it can't be changed here.</MessageBarBody>
-            </MessageBar>
+            <DeactivatedNotice
+              type="account"
+              id={id}
+              onRestored={() => setAccount((a) => (a ? { ...a, statecode: 0 } : a))}
+            />
           )}
           <TextField
             label="Name"

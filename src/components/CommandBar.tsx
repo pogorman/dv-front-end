@@ -13,17 +13,9 @@ import {
   Person20Regular,
   Search20Regular,
 } from "@fluentui/react-icons";
-import {
-  createActionItem,
-  createIdea,
-  getAccounts,
-  getActionItems,
-  getCustomers,
-  getIdeas,
-  getImpacts,
-  getMeetingSummaries,
-  getProjects,
-} from "../services/dataverseService";
+import { createActionItem, createIdea } from "../services/dataverseService";
+import { getListState, loadList } from "../data/listCache";
+import { RecordKind, RecordTypeMap, records as kinds, recordTypes } from "../data/records";
 import { useNotification } from "../context/NotificationContext";
 import { RecordType, notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
 import { DEFAULT_STATUS, PERSONAL_TYPE, WORK_TYPE } from "../utils/taskMeta";
@@ -68,6 +60,7 @@ const pages: { label: string; path: string }[] = [
   { label: "Contacts", path: "/contacts" },
   { label: "Projects", path: "/projects" },
   { label: "Impacts", path: "/impacts" },
+  { label: "Deactivated", path: "/deactivated" },
 ];
 
 // Each one opens that page's New form
@@ -85,43 +78,48 @@ const newForms: { label: string; path: string }[] = [
 
 const MAX_RECORDS = 8;
 
+// What is shown after the name in the results, e.g. the account
+const detailOf: { [K in RecordType]: (item: RecordTypeMap[K]) => string | undefined } = {
+  task: (t) => t.tdvsp_Customer?.name,
+  idea: (i) => i.tdvsp_Account?.name,
+  project: (p) => p.tdvsp_Account?.name,
+  meeting: (m) => m.tdvsp_Account?.name,
+  impact: (i) => i.tdvsp_Customer?.name,
+  account: () => undefined,
+  contact: (c) => c.parentcustomerid_account?.name,
+};
+
+function toSearchRecords<K extends RecordType>(type: K, items: RecordTypeMap[K][]): SearchRecord[] {
+  const kind = kinds[type] as RecordKind<RecordTypeMap[K]>;
+  const found: SearchRecord[] = [];
+  for (const item of items) {
+    const id = kind.idOf(item);
+    if (id) found.push({ type, id, name: kind.nameOf(item), detail: detailOf[type](item) });
+  }
+  return found;
+}
+
+const activeList = <K extends RecordType>(type: K) => (kinds[type] as RecordKind<RecordTypeMap[K]>).active;
+
+/** Whatever the shared lists already hold, so the first results appear without waiting. */
+function recordsInMemory(): SearchRecord[] {
+  return recordTypes.flatMap((type) => toSearchRecords(type, getListState(activeList(type)).items));
+}
+
+/** Every list, from memory while fresh and from Dataverse otherwise. */
 async function loadRecords(): Promise<SearchRecord[]> {
-  // One list failing shouldn't empty the whole search
-  const safe = async <T,>(load: () => Promise<T[]>, what: string): Promise<T[]> => {
-    try {
-      return await load();
-    } catch (err) {
-      console.error(`Search couldn't load ${what}:`, err);
-      return [];
-    }
-  };
-  const [tasks, ideas, projects, meetings, impacts, accounts, contacts] = await Promise.all([
-    safe(() => getActionItems(), "tasks"),
-    safe(() => getIdeas(), "ideas"),
-    safe(() => getProjects(), "projects"),
-    safe(getMeetingSummaries, "meetings"),
-    safe(getImpacts, "impacts"),
-    safe(getAccounts, "accounts"),
-    safe(getCustomers, "contacts"),
-  ]);
-  const records: SearchRecord[] = [];
-  tasks.forEach((t) => t.tdvsp_actionitemid && records.push({ type: "task", id: t.tdvsp_actionitemid, name: t.tdvsp_name, detail: t.tdvsp_Customer?.name }));
-  ideas.forEach((i) => i.tdvsp_ideaid && records.push({ type: "idea", id: i.tdvsp_ideaid, name: i.tdvsp_name, detail: i.tdvsp_Account?.name }));
-  projects.forEach((p) => p.tdvsp_projectid && records.push({ type: "project", id: p.tdvsp_projectid, name: p.tdvsp_name, detail: p.tdvsp_Account?.name }));
-  meetings.forEach((m) => m.tdvsp_meetingsummaryid && records.push({ type: "meeting", id: m.tdvsp_meetingsummaryid, name: m.tdvsp_name, detail: m.tdvsp_Account?.name }));
-  impacts.forEach((i) => i.tdvsp_impactid && records.push({ type: "impact", id: i.tdvsp_impactid, name: i.tdvsp_name, detail: i.tdvsp_Customer?.name }));
-  accounts.forEach((a) => a.accountid && records.push({ type: "account", id: a.accountid, name: a.name }));
-  contacts.forEach(
-    (c) =>
-      c.contactid &&
-      records.push({
-        type: "contact",
-        id: c.contactid,
-        name: [c.firstname, c.lastname].filter(Boolean).join(" "),
-        detail: c.parentcustomerid_account?.name,
-      })
+  const perKind = await Promise.all(
+    recordTypes.map(async (type) => {
+      try {
+        return toSearchRecords(type, await loadList(activeList(type)));
+      } catch (err) {
+        // One list failing shouldn't empty the whole search
+        console.error(`Search couldn't load ${kinds[type].plural.toLowerCase()}:`, err);
+        return toSearchRecords(type, getListState(activeList(type)).items);
+      }
+    })
   );
-  return records;
+  return perKind.flat();
 }
 
 const useStyles = makeStyles({
@@ -263,12 +261,13 @@ export const CommandBar: React.FC<CommandBarProps> = ({ open, onOpenChange }) =>
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onOpenChange]);
 
-  // Fresh list of records each time the bar opens
+  // Each time the bar opens: search what is in memory at once, and bring the lists up to date behind it
   useEffect(() => {
     if (!open) return;
     let current = true;
     setQuery("");
     setActive(0);
+    setRecords(recordsInMemory());
     setLoading(true);
     loadRecords()
       .then((loaded) => {
@@ -423,7 +422,7 @@ export const CommandBar: React.FC<CommandBarProps> = ({ open, onOpenChange }) =>
           />
         </div>
         <div className={styles.list} id="command-bar-list" role="listbox" aria-label="Results" ref={listRef}>
-          {text && loading && <div className={styles.note}>Looking through your records…</div>}
+          {text && loading && records.length === 0 && <div className={styles.note}>Looking through your records…</div>}
           {noRecordMatch && <div className={styles.note}>No record is named like that. You can create it:</div>}
           {commands.map((command, index) => (
             <React.Fragment key={command.key}>

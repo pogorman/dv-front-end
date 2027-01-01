@@ -3,7 +3,8 @@ import { Button } from "@fluentui/react-components";
 import { Archive20Regular, VehicleCar20Filled, VehicleCar20Regular } from "@fluentui/react-icons";
 import { ConfirmDeactivateDialog } from "./ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged } from "../context/RecordPanelContext";
+import { RecordType, notifyDataChanged, useDataChanged } from "../context/RecordPanelContext";
+import { useRecordState } from "../hooks/useRecordState";
 import {
   MAX_PARKED_ITEMS,
   ParkedEntityType,
@@ -53,16 +54,17 @@ interface DeactivateButtonProps {
   /** The record's id and name, shown in the confirmation */
   id: string;
   name: string;
-  /** Lower-case kind for the messages, e.g. "task" */
-  what: string;
+  /** The kind of record. It is also the word used in the messages, e.g. "task". */
+  what: RecordType;
   deactivate: (id: string) => Promise<void>;
   /** Called after the record is deactivated, to close the panel and refresh lists */
   onDone: () => void;
 }
 
-/** Deactivate with an "Are you sure?" step. */
+/** Deactivate with an "Are you sure?" step. The message afterwards offers Undo. */
 export const DeactivateButton: React.FC<DeactivateButtonProps> = ({ id, name, what, deactivate, onDone }) => {
   const { notify } = useNotification();
+  const { announceDeactivated } = useRecordState();
   const [asking, setAsking] = useState(false);
   const [working, setWorking] = useState(false);
 
@@ -72,7 +74,7 @@ export const DeactivateButton: React.FC<DeactivateButtonProps> = ({ id, name, wh
       await deactivate(id);
       unparkItem(id);
       notifyDataChanged("parking");
-      notify(`${what.charAt(0).toUpperCase()}${what.slice(1)} deactivated`);
+      announceDeactivated(what, id);
       setAsking(false);
       onDone();
     } catch (err) {

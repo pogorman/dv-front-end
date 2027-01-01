@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { MessageBar, MessageBarBody } from "@fluentui/react-components";
+import React from "react";
 import { MeetingSummary } from "../types";
-import { deactivateMeetingSummary, getMeetingSummary, updateMeetingSummary } from "../services/dataverseService";
+import { deactivateMeetingSummary, updateMeetingSummary } from "../services/dataverseService";
 import {
   DateField,
   FieldRow,
@@ -13,6 +12,8 @@ import {
 import { DeactivateButton, ParkButton } from "../components/PanelActions";
 import { notifyDataChanged } from "../context/RecordPanelContext";
 import { useAccounts, useProjects } from "../hooks/useLookups";
+import { DeactivatedNotice } from "../components/DeactivatedNotice";
+import { useRecord } from "../hooks/useRecord";
 import { PanelProps } from "./panelTypes";
 
 type MeetingChanges = Parameters<typeof updateMeetingSummary>[1];
@@ -20,27 +21,7 @@ type MeetingChanges = Parameters<typeof updateMeetingSummary>[1];
 export const MeetingPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
   const accounts = useAccounts();
   const projects = useProjects();
-  const [meeting, setMeeting] = useState<MeetingSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let current = true;
-    setLoading(true);
-    getMeetingSummary(id)
-      .then((loaded) => {
-        if (current) setMeeting(loaded);
-      })
-      .catch((err) => {
-        console.error("Failed to load meeting summary:", err);
-        if (current) setMeeting(null);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [id]);
+  const { record: meeting, setRecord: setMeeting, loading } = useRecord("meeting", id);
 
   // Save one field, keep the panel in step, and let open lists refresh
   const save = async (changes: MeetingChanges, shown: Partial<MeetingSummary>) => {
@@ -83,9 +64,11 @@ export const MeetingPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
       {meeting && (
         <>
           {inactive && (
-            <MessageBar intent="warning">
-              <MessageBarBody>This meeting is deactivated, so it can't be changed here.</MessageBarBody>
-            </MessageBar>
+            <DeactivatedNotice
+              type="meeting"
+              id={id}
+              onRestored={() => setMeeting((m) => (m ? { ...m, statecode: 0 } : m))}
+            />
           )}
           <TextField
             label="Name"

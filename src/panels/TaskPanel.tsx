@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from "react";
-import { MessageBar, MessageBarBody } from "@fluentui/react-components";
+import React from "react";
 import {
   ActionItem,
   TaskPriority,
@@ -10,7 +9,7 @@ import {
   taskStatusLabels,
   taskTypeLabels,
 } from "../types";
-import { deactivateActionItem, getActionItem, updateActionItem } from "../services/dataverseService";
+import { deactivateActionItem, updateActionItem } from "../services/dataverseService";
 import {
   DateField,
   FieldRow,
@@ -27,6 +26,8 @@ import { notifyDataChanged } from "../context/RecordPanelContext";
 import { useAccounts } from "../hooks/useLookups";
 import { formatDate } from "../utils/formatDate";
 import { taskStatusOrder } from "../utils/taskMeta";
+import { DeactivatedNotice } from "../components/DeactivatedNotice";
+import { useRecord } from "../hooks/useRecord";
 import { PanelProps } from "./panelTypes";
 
 const statusOptions: SelectOption[] = taskStatusOrder.map((s) => ({ value: String(s), label: taskStatusLabels[s] }));
@@ -40,27 +41,7 @@ type TaskChanges = Parameters<typeof updateActionItem>[1];
 
 export const TaskPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
   const accounts = useAccounts();
-  const [task, setTask] = useState<ActionItem | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let current = true;
-    setLoading(true);
-    getActionItem(id)
-      .then((loaded) => {
-        if (current) setTask(loaded);
-      })
-      .catch((err) => {
-        console.error("Failed to load task:", err);
-        if (current) setTask(null);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [id]);
+  const { record: task, setRecord: setTask, loading } = useRecord("task", id);
 
   // Save one field, keep the panel in step, and let open lists refresh
   const save = async (changes: TaskChanges, shown: Partial<ActionItem>) => {
@@ -102,9 +83,11 @@ export const TaskPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
       {task && (
         <>
           {inactive && (
-            <MessageBar intent="warning">
-              <MessageBarBody>This task is deactivated, so it can't be changed here.</MessageBarBody>
-            </MessageBar>
+            <DeactivatedNotice
+              type="task"
+              id={id}
+              onRestored={() => setTask((t) => (t ? { ...t, statecode: 0 } : t))}
+            />
           )}
           <TextField
             label="Name"

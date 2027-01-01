@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   makeStyles,
@@ -41,10 +41,13 @@ import {
 import { Account } from "../types";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { LoadFailed, RefreshFailed } from "../components/LoadFailed";
+import { lists } from "../data/records";
+import { useList } from "../hooks/useList";
+import { useRecordState } from "../hooks/useRecordState";
 import { unparkItem } from "../utils/parkingLot";
 import {
-  getAccounts,
   createAccount,
   deactivateAccount,
 } from "../services/dataverseService";
@@ -156,10 +159,10 @@ const columnSizes: Record<string, React.CSSProperties> = {
 export const Accounts: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { announceDeactivated } = useRecordState();
   const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: accounts, loading, failed, reload } = useList(lists.accounts);
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [name, setName] = useState("");
@@ -174,26 +177,6 @@ export const Accounts: React.FC = () => {
     setViewMode(mode);
     localStorage.setItem("og-accounts-view-mode", mode);
   };
-
-  // quiet = refresh in place, without swapping the list for a spinner
-  const loadAccounts = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      const data = await getAccounts();
-      setAccounts(data);
-    } catch (err) {
-      console.error("Failed to load accounts:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadAccounts();
-  }, [loadAccounts]);
-
-  // An account was changed in the side panel or on another page
-  useDataChanged(["account"], () => loadAccounts(true));
 
   // Auto-open the new dialog if ?new=true, or the account's panel if ?view=<id>
   useEffect(() => {
@@ -229,7 +212,6 @@ export const Accounts: React.FC = () => {
       setDialogOpen(false);
       setName("");
       setParentAccountId("");
-      loadAccounts();
       notifyDataChanged("account");
       notify("Account created");
     } catch (err) {
@@ -247,9 +229,8 @@ export const Accounts: React.FC = () => {
       // A deactivated record leaves the parking lot too
       unparkItem(id);
       notifyDataChanged("parking");
-      loadAccounts(true);
       notifyDataChanged("account");
-      notify("Account deactivated");
+      announceDeactivated("account", id);
     } catch (err) {
       console.error("Failed to deactivate account:", err);
       notify("Failed to deactivate account", undefined, "error");
@@ -377,10 +358,13 @@ export const Accounts: React.FC = () => {
         </Dialog>
       </div>
 
+      {failed && accounts.length > 0 && <RefreshFailed what="accounts" onRetry={reload} />}
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
           <Spinner label="Loading accounts..." />
         </div>
+      ) : failed && accounts.length === 0 ? (
+        <LoadFailed what="accounts" onRetry={reload} />
       ) : filteredAccounts.length === 0 ? (
         <div className={styles.emptyState}>
           <Subtitle1>{accounts.length === 0 ? "No accounts yet" : "No accounts match"}</Subtitle1>

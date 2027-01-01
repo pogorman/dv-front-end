@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   makeStyles,
@@ -40,14 +40,17 @@ import {
 } from "@fluentui/react-icons";
 import { Customer, Account } from "../types";
 import {
-  getCustomers,
   createCustomer,
   deactivateContact,
-  getAccounts,
 } from "../services/dataverseService";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { LoadFailed, RefreshFailed } from "../components/LoadFailed";
+import { lists } from "../data/records";
+import { useList } from "../hooks/useList";
+import { useAccounts } from "../hooks/useLookups";
+import { useRecordState } from "../hooks/useRecordState";
 import { unparkItem } from "../utils/parkingLot";
 
 const useStyles = makeStyles({
@@ -188,11 +191,11 @@ function fullName(contact: Customer): string {
 export const Contacts: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { announceDeactivated } = useRecordState();
   const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [contacts, setContacts] = useState<Customer[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: contacts, loading, failed, reload } = useList(lists.contacts);
+  const accounts = useAccounts();
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [formData, setFormData] = useState<FormData>(emptyForm);
@@ -206,37 +209,6 @@ export const Contacts: React.FC = () => {
     setViewMode(mode);
     localStorage.setItem("og-contacts-view-mode", mode);
   };
-
-  // quiet = refresh in place, without swapping the list for a spinner
-  const loadContacts = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      const data = await getCustomers();
-      setContacts(data);
-    } catch (err) {
-      console.error("Failed to load contacts:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadAccounts = useCallback(async () => {
-    try {
-      const data = await getAccounts();
-      setAccounts(data);
-    } catch (err) {
-      console.error("Failed to load accounts:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadContacts();
-    loadAccounts();
-  }, [loadContacts, loadAccounts]);
-
-  // A contact was changed in the side panel or on another page
-  useDataChanged(["contact"], () => loadContacts(true));
-  useDataChanged(["account"], loadAccounts);
 
   // Auto-open the new dialog if ?new=true, or the contact's panel if ?view=<id>
   useEffect(() => {
@@ -287,7 +259,6 @@ export const Contacts: React.FC = () => {
       await createCustomer(buildContactPayload());
       setDialogOpen(false);
       setFormData(emptyForm);
-      loadContacts();
       notifyDataChanged("contact");
       notify("Contact created");
     } catch (err) {
@@ -305,9 +276,8 @@ export const Contacts: React.FC = () => {
       // A deactivated record leaves the parking lot too
       unparkItem(id);
       notifyDataChanged("parking");
-      loadContacts(true);
       notifyDataChanged("contact");
-      notify("Contact deactivated");
+      announceDeactivated("contact", id);
     } catch (err) {
       console.error("Failed to deactivate contact:", err);
       notify("Failed to deactivate contact", undefined, "error");
@@ -500,10 +470,13 @@ export const Contacts: React.FC = () => {
         </Dialog>
       </div>
 
+      {failed && contacts.length > 0 && <RefreshFailed what="contacts" onRetry={reload} />}
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
           <Spinner label="Loading contacts..." />
         </div>
+      ) : failed && contacts.length === 0 ? (
+        <LoadFailed what="contacts" onRetry={reload} />
       ) : filteredContacts.length === 0 ? (
         <div className={styles.emptyState}>
           <Subtitle1>{contacts.length === 0 ? "No contacts yet" : "No contacts match"}</Subtitle1>

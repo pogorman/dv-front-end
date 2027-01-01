@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useCallback } from "react";
 import {
+  Link,
   Toaster,
   useToastController,
   useId,
@@ -7,10 +8,17 @@ import {
   ToastTitle,
   ToastBody,
   ToastIntent,
+  ToastTrigger,
 } from "@fluentui/react-components";
 
+/** A link in the message, e.g. Undo */
+export interface NotificationAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface NotificationContextValue {
-  notify: (title: string, body?: string, intent?: ToastIntent) => void;
+  notify: (title: string, body?: string, intent?: ToastIntent, action?: NotificationAction) => void;
 }
 
 const NotificationContext = createContext<NotificationContextValue>({
@@ -26,13 +34,24 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
   const { dispatchToast } = useToastController(toasterId);
 
   const notify = useCallback(
-    (title: string, body?: string, intent: ToastIntent = "success") => {
+    (title: string, body?: string, intent: ToastIntent = "success", action?: NotificationAction) => {
       dispatchToast(
         <Toast>
-          <ToastTitle>{title}</ToastTitle>
+          <ToastTitle
+            action={
+              action && (
+                <ToastTrigger>
+                  <Link onClick={action.onClick}>{action.label}</Link>
+                </ToastTrigger>
+              )
+            }
+          >
+            {title}
+          </ToastTitle>
           {body && <ToastBody>{body}</ToastBody>}
         </Toast>,
-        { intent, timeout: intent === "error" ? 5000 : 3000 }
+        // A message with something to click stays up longer, and waits while the pointer is on it
+        { intent, timeout: action ? 8000 : intent === "error" ? 5000 : 3000, pauseOnHover: !!action }
       );
     },
     [dispatchToast]

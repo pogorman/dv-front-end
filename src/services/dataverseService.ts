@@ -20,8 +20,16 @@ async function getCachedToken(): Promise<string> {
 async function apiRequest(
   endpoint: string,
   method: string = "GET",
-  body?: unknown
+  body?: unknown,
+  extraHeaders?: Record<string, string>
 ) {
+  // A next-page link is a full URL. The token only ever goes to Dataverse.
+  const isFullUrl = /^https?:\/\//i.test(endpoint);
+  if (isFullUrl && !endpoint.startsWith(`${dataverseConfig.baseUrl}/`)) {
+    throw new Error(`Unexpected Dataverse URL: ${endpoint}`);
+  }
+  const url = isFullUrl ? endpoint : `${dataverseConfig.baseUrl}${endpoint}`;
+
   const token = await getCachedToken();
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
@@ -29,13 +37,14 @@ async function apiRequest(
     "OData-Version": "4.0",
     Accept: "application/json",
     "Content-Type": "application/json; charset=utf-8",
+    ...extraHeaders,
   };
 
   if (method === "POST" || method === "PATCH") {
     headers["Prefer"] = "return=representation";
   }
 
-  const response = await fetch(`${dataverseConfig.baseUrl}${endpoint}`, {
+  const response = await fetch(url, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
@@ -50,13 +59,39 @@ async function apiRequest(
   return response.json();
 }
 
+// Records asked for per request, and the most requests one list may take.
+const PAGE_SIZE = 500;
+const MAX_PAGES = 40;
+
+// Load a whole list. Dataverse hands a long list back a page at a time, each page
+// carrying a link to the next, so keep following the link until there isn't one.
+async function listRequest<T>(endpoint: string): Promise<T[]> {
+  const items: T[] = [];
+  let next: string | undefined = endpoint;
+  for (let page = 0; next && page < MAX_PAGES; page++) {
+    const result: { value?: T[]; "@odata.nextLink"?: string } | null = await apiRequest(next, "GET", undefined, {
+      Prefer: `odata.maxpagesize=${PAGE_SIZE}`,
+    });
+    items.push(...(result?.value ?? []));
+    next = result?.["@odata.nextLink"];
+  }
+  if (next) console.warn(`Stopped loading after ${items.length} records; there are more.`);
+  return items;
+}
+
+// 0 = active, 1 = deactivated
+export type RecordState = 0 | 1;
+
+async function setRecordState(entitySet: string, id: string, state: RecordState): Promise<void> {
+  await apiRequest(`/${entitySet}(${id})`, "PATCH", { statecode: state });
+}
+
 // ─── Accounts (Account entity) ───────────────────────────────────────────────
 
-export async function getAccounts(): Promise<Account[]> {
-  const result = await apiRequest(
-    "/accounts?$select=accountid,name,_parentaccountid_value&$expand=parentaccountid($select=accountid,name)&$filter=statecode eq 0&$orderby=name asc&$top=100"
+export async function getAccounts(statecode: RecordState = 0): Promise<Account[]> {
+  return listRequest<Account>(
+    `/accounts?$select=accountid,name,_parentaccountid_value&$expand=parentaccountid($select=accountid,name)&$filter=statecode eq ${statecode}&$orderby=name asc`
   );
-  return result?.value ?? [];
 }
 
 export async function createAccount(
@@ -79,16 +114,19 @@ export async function updateAccount(
 }
 
 export async function deactivateAccount(id: string): Promise<void> {
-  await apiRequest(`/accounts(${id})`, "PATCH", { statecode: 1 });
+  await setRecordState("accounts", id, 1);
+}
+
+export async function activateAccount(id: string): Promise<void> {
+  await setRecordState("accounts", id, 0);
 }
 
 // ─── Customers (Contact entity) ──────────────────────────────────────────────
 
-export async function getCustomers(): Promise<Customer[]> {
-  const result = await apiRequest(
-    "/contacts?$select=contactid,firstname,lastname,emailaddress1,telephone1,jobtitle,_parentcustomerid_value&$expand=parentcustomerid_account($select=accountid,name)&$filter=statecode eq 0&$orderby=lastname asc&$top=100"
+export async function getCustomers(statecode: RecordState = 0): Promise<Customer[]> {
+  return listRequest<Customer>(
+    `/contacts?$select=contactid,firstname,lastname,emailaddress1,telephone1,jobtitle,_parentcustomerid_value&$expand=parentcustomerid_account($select=accountid,name)&$filter=statecode eq ${statecode}&$orderby=lastname asc`
   );
-  return result?.value ?? [];
 }
 
 export async function createCustomer(
@@ -119,7 +157,11 @@ export async function updateCustomer(
 }
 
 export async function deactivateContact(id: string): Promise<void> {
-  await apiRequest(`/contacts(${id})`, "PATCH", { statecode: 1 });
+  await setRecordState("contacts", id, 1);
+}
+
+export async function activateContact(id: string): Promise<void> {
+  await setRecordState("contacts", id, 0);
 }
 
 // ─── High-Value Activities (tdvsp_hva table) ────────────────────────────────
@@ -160,11 +202,10 @@ export async function deleteActivity(id: string): Promise<void> {
 
 // ─── Action Items (tdvsp_actionitem table) ──────────────────────────────────
 
-export async function getActionItems(statecode: 0 | 1 = 0): Promise<ActionItem[]> {
-  const result = await apiRequest(
-    `/tdvsp_actionitems?$select=tdvsp_actionitemid,tdvsp_name,tdvsp_date,tdvsp_description,tdvsp_taskstatus,tdvsp_priority,tdvsp_tasktype,createdon,_tdvsp_customer_value&$expand=tdvsp_Customer($select=accountid,name)&$filter=statecode eq ${statecode}&$orderby=tdvsp_date desc&$top=100`
+export async function getActionItems(statecode: RecordState = 0): Promise<ActionItem[]> {
+  return listRequest<ActionItem>(
+    `/tdvsp_actionitems?$select=tdvsp_actionitemid,tdvsp_name,tdvsp_date,tdvsp_description,tdvsp_taskstatus,tdvsp_priority,tdvsp_tasktype,createdon,_tdvsp_customer_value&$expand=tdvsp_Customer($select=accountid,name)&$filter=statecode eq ${statecode}&$orderby=tdvsp_date desc`
   );
-  return result?.value ?? [];
 }
 
 export async function createActionItem(
@@ -197,16 +238,19 @@ export async function updateActionItem(
 }
 
 export async function deactivateActionItem(id: string): Promise<void> {
-  await apiRequest(`/tdvsp_actionitems(${id})`, "PATCH", { statecode: 1 });
+  await setRecordState("tdvsp_actionitems", id, 1);
+}
+
+export async function activateActionItem(id: string): Promise<void> {
+  await setRecordState("tdvsp_actionitems", id, 0);
 }
 
 // ─── Impacts (tdvsp_impact table) ───────────────────────────────────────────
 
-export async function getImpacts(): Promise<Impact[]> {
-  const result = await apiRequest(
-    "/tdvsp_impacts?$select=tdvsp_impactid,tdvsp_name,tdvsp_date,tdvsp_description,_tdvsp_customer_value&$expand=tdvsp_Customer($select=accountid,name)&$filter=statecode eq 0&$orderby=tdvsp_date desc&$top=100"
+export async function getImpacts(statecode: RecordState = 0): Promise<Impact[]> {
+  return listRequest<Impact>(
+    `/tdvsp_impacts?$select=tdvsp_impactid,tdvsp_name,tdvsp_date,tdvsp_description,_tdvsp_customer_value&$expand=tdvsp_Customer($select=accountid,name)&$filter=statecode eq ${statecode}&$orderby=tdvsp_date desc`
   );
-  return result?.value ?? [];
 }
 
 export async function createImpact(
@@ -233,7 +277,11 @@ export async function updateImpact(
 }
 
 export async function deactivateImpact(id: string): Promise<void> {
-  await apiRequest(`/tdvsp_impacts(${id})`, "PATCH", { statecode: 1 });
+  await setRecordState("tdvsp_impacts", id, 1);
+}
+
+export async function activateImpact(id: string): Promise<void> {
+  await setRecordState("tdvsp_impacts", id, 0);
 }
 
 // ─── Annotations (Notes) ─────────────────────────────────────────────────────
@@ -299,11 +347,10 @@ export async function getAnnotationsByIds(ids: string[]): Promise<Annotation[]> 
 
 // ─── Ideas (tdvsp_idea table) ─────────────────────────────────────────────────
 
-export async function getIdeas(statecode: 0 | 1 = 0): Promise<Idea[]> {
-  const result = await apiRequest(
-    `/tdvsp_ideas?$select=tdvsp_ideaid,tdvsp_name,tdvsp_description,tdvsp_category,tdvsp_priority,createdon,_tdvsp_account_value,_tdvsp_contact_value,_tdvsp_project_value&$expand=tdvsp_Account($select=accountid,name),tdvsp_Contact($select=contactid,firstname,lastname)&$filter=statecode eq ${statecode}&$orderby=createdon desc&$top=100`
+export async function getIdeas(statecode: RecordState = 0): Promise<Idea[]> {
+  return listRequest<Idea>(
+    `/tdvsp_ideas?$select=tdvsp_ideaid,tdvsp_name,tdvsp_description,tdvsp_category,tdvsp_priority,createdon,_tdvsp_account_value,_tdvsp_contact_value,_tdvsp_project_value&$expand=tdvsp_Account($select=accountid,name),tdvsp_Contact($select=contactid,firstname,lastname)&$filter=statecode eq ${statecode}&$orderby=createdon desc`
   );
-  return result?.value ?? [];
 }
 
 export async function createIdea(
@@ -336,7 +383,11 @@ export async function updateIdea(
 }
 
 export async function deactivateIdea(id: string): Promise<void> {
-  await apiRequest(`/tdvsp_ideas(${id})`, "PATCH", { statecode: 1 });
+  await setRecordState("tdvsp_ideas", id, 1);
+}
+
+export async function activateIdea(id: string): Promise<void> {
+  await setRecordState("tdvsp_ideas", id, 0);
 }
 
 // ─── Related Records for Account ──────────────────────────────────────────────
@@ -415,11 +466,10 @@ export async function getIdeasByContact(contactId: string): Promise<Idea[]> {
 
 // ─── Meeting Summaries (tdvsp_meetingsummary table) ───────────────────────────
 
-export async function getMeetingSummaries(): Promise<MeetingSummary[]> {
-  const result = await apiRequest(
-    "/tdvsp_meetingsummaries?$select=tdvsp_meetingsummaryid,tdvsp_name,tdvsp_date,tdvsp_summary,_tdvsp_account_value,_tdvsp_project_value&$expand=tdvsp_Account($select=accountid,name)&$filter=statecode eq 0&$orderby=tdvsp_date desc&$top=100"
+export async function getMeetingSummaries(statecode: RecordState = 0): Promise<MeetingSummary[]> {
+  return listRequest<MeetingSummary>(
+    `/tdvsp_meetingsummaries?$select=tdvsp_meetingsummaryid,tdvsp_name,tdvsp_date,tdvsp_summary,_tdvsp_account_value,_tdvsp_project_value&$expand=tdvsp_Account($select=accountid,name)&$filter=statecode eq ${statecode}&$orderby=tdvsp_date desc`
   );
-  return result?.value ?? [];
 }
 
 export async function createMeetingSummary(
@@ -448,16 +498,19 @@ export async function updateMeetingSummary(
 }
 
 export async function deactivateMeetingSummary(id: string): Promise<void> {
-  await apiRequest(`/tdvsp_meetingsummaries(${id})`, "PATCH", { statecode: 1 });
+  await setRecordState("tdvsp_meetingsummaries", id, 1);
+}
+
+export async function activateMeetingSummary(id: string): Promise<void> {
+  await setRecordState("tdvsp_meetingsummaries", id, 0);
 }
 
 // ─── Projects (tdvsp_project table) ────────────────────────────────────────────
 
-export async function getProjects(statecode: 0 | 1 = 0): Promise<Project[]> {
-  const result = await apiRequest(
-    `/tdvsp_projects?$select=tdvsp_projectid,tdvsp_name,tdvsp_description,_tdvsp_account_value&$expand=tdvsp_Account($select=accountid,name)&$filter=statecode eq ${statecode}&$orderby=tdvsp_name asc&$top=100`
+export async function getProjects(statecode: RecordState = 0): Promise<Project[]> {
+  return listRequest<Project>(
+    `/tdvsp_projects?$select=tdvsp_projectid,tdvsp_name,tdvsp_description,_tdvsp_account_value&$expand=tdvsp_Account($select=accountid,name)&$filter=statecode eq ${statecode}&$orderby=tdvsp_name asc`
   );
-  return result?.value ?? [];
 }
 
 export async function createProject(
@@ -482,7 +535,11 @@ export async function updateProject(
 }
 
 export async function deactivateProject(id: string): Promise<void> {
-  await apiRequest(`/tdvsp_projects(${id})`, "PATCH", { statecode: 1 });
+  await setRecordState("tdvsp_projects", id, 1);
+}
+
+export async function activateProject(id: string): Promise<void> {
+  await setRecordState("tdvsp_projects", id, 0);
 }
 
 export async function getProjectsByAccount(accountId: string): Promise<Project[]> {

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, MessageBar, MessageBarBody, makeStyles, tokens } from "@fluentui/react-components";
+import { Link, makeStyles, tokens } from "@fluentui/react-components";
 import { Customer, Idea, ideaCategoryLabels } from "../types";
-import { deactivateContact, getCustomer, getIdeasByContact, updateCustomer } from "../services/dataverseService";
+import { deactivateContact, getIdeasByContact, updateCustomer } from "../services/dataverseService";
 import {
   FieldRow,
   PanelSection,
@@ -14,6 +14,8 @@ import { DeactivateButton, ParkButton } from "../components/PanelActions";
 import { Pill } from "../components/Pill";
 import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
 import { useAccounts } from "../hooks/useLookups";
+import { DeactivatedNotice } from "../components/DeactivatedNotice";
+import { useRecord } from "../hooks/useRecord";
 import { PanelProps } from "./panelTypes";
 
 const useStyles = makeStyles({
@@ -64,30 +66,10 @@ export const ContactPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
   const styles = useStyles();
   const accounts = useAccounts();
   const { openRecord } = useRecordPanel();
-  const [contact, setContact] = useState<Customer | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { record: contact, setRecord: setContact, loading } = useRecord("contact", id);
   // null until the first load comes back
   const [ideas, setIdeas] = useState<Idea[] | null>(null);
   const [ideasFailed, setIdeasFailed] = useState(false);
-
-  useEffect(() => {
-    let current = true;
-    setLoading(true);
-    getCustomer(id)
-      .then((loaded) => {
-        if (current) setContact(loaded);
-      })
-      .catch((err) => {
-        console.error("Failed to load contact:", err);
-        if (current) setContact(null);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [id]);
 
   const loadIdeas = useCallback(async () => {
     try {
@@ -157,9 +139,11 @@ export const ContactPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
       {contact && (
         <>
           {inactive && (
-            <MessageBar intent="warning">
-              <MessageBarBody>This contact is deactivated, so it can't be changed here.</MessageBarBody>
-            </MessageBar>
+            <DeactivatedNotice
+              type="contact"
+              id={id}
+              onRestored={() => setContact((c) => (c ? { ...c, statecode: 0 } : c))}
+            />
           )}
           <FieldRow>
             <TextField

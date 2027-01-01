@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   makeStyles,
@@ -43,16 +43,19 @@ import { ActionItem, Account, TaskStatus, taskStatusLabels, TaskPriority, taskPr
 import { formatDate, isOverdue } from "../utils/formatDate";
 import { TaskTypeFilter, matchesTypeFilter } from "../utils/taskMeta";
 import {
-  getActionItems,
   createActionItem,
   updateActionItem,
   deactivateActionItem,
-  getAccounts,
 } from "../services/dataverseService";
 import { Pill, PriorityChoice, StatusChoice } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { LoadFailed, RefreshFailed } from "../components/LoadFailed";
+import { lists } from "../data/records";
+import { useList } from "../hooks/useList";
+import { useAccounts } from "../hooks/useLookups";
+import { useRecordState } from "../hooks/useRecordState";
 import { unparkItem } from "../utils/parkingLot";
 
 const useStyles = makeStyles({
@@ -205,11 +208,11 @@ const presetTaskTypes: Record<"work" | "learning", TaskType> = {
 export const Tasks: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { announceDeactivated } = useRecordState();
   const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [items, setItems] = useState<ActionItem[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: items, setItems: setItems, loading, failed, reload } = useList(lists.tasks);
+  const accounts = useAccounts();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<TaskTypeFilter>("work");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -224,37 +227,6 @@ export const Tasks: React.FC = () => {
     setViewMode(mode);
     localStorage.setItem("og-tasks-view-mode", mode);
   };
-
-  // quiet = refresh in place, without swapping the list for a spinner
-  const loadItems = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      const data = await getActionItems();
-      setItems(data);
-    } catch (err) {
-      console.error("Failed to load tasks:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadAccounts = useCallback(async () => {
-    try {
-      const data = await getAccounts();
-      setAccounts(data);
-    } catch (err) {
-      console.error("Failed to load accounts:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadItems();
-    loadAccounts();
-  }, [loadItems, loadAccounts]);
-
-  // A task was changed in the side panel or on another page
-  useDataChanged(["task"], () => loadItems(true));
-  useDataChanged(["account"], loadAccounts);
 
   // Auto-open the new dialog if ?new=true, or the task's panel if ?view=<id>
   useEffect(() => {
@@ -315,7 +287,6 @@ export const Tasks: React.FC = () => {
       await createActionItem(payload);
       setDialogOpen(false);
       setFormData(emptyForm);
-      loadItems();
       notifyDataChanged("task");
       notify("Task created");
     } catch (err) {
@@ -348,9 +319,8 @@ export const Tasks: React.FC = () => {
       // A deactivated record leaves the parking lot too
       unparkItem(id);
       notifyDataChanged("parking");
-      loadItems(true);
       notifyDataChanged("task");
-      notify("Task deactivated");
+      announceDeactivated("task", id);
     } catch (err) {
       console.error("Failed to deactivate task:", err);
       notify("Failed to deactivate task", undefined, "error");
@@ -640,10 +610,13 @@ export const Tasks: React.FC = () => {
         </Dialog>
       </div>
 
+      {failed && items.length > 0 && <RefreshFailed what="tasks" onRetry={reload} />}
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
           <Spinner label="Loading tasks..." />
         </div>
+      ) : failed && items.length === 0 ? (
+        <LoadFailed what="tasks" onRetry={reload} />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
           <Subtitle1>{items.length === 0 ? "No tasks yet" : "No tasks match"}</Subtitle1>

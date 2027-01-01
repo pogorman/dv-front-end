@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { MessageBar, MessageBarBody } from "@fluentui/react-components";
+import React from "react";
 import { Impact } from "../types";
-import { deactivateImpact, getImpact, updateImpact } from "../services/dataverseService";
+import { deactivateImpact, updateImpact } from "../services/dataverseService";
 import {
   DateField,
   FieldRow,
@@ -13,33 +12,15 @@ import {
 import { DeactivateButton, ParkButton } from "../components/PanelActions";
 import { notifyDataChanged } from "../context/RecordPanelContext";
 import { useAccounts } from "../hooks/useLookups";
+import { DeactivatedNotice } from "../components/DeactivatedNotice";
+import { useRecord } from "../hooks/useRecord";
 import { PanelProps } from "./panelTypes";
 
 type ImpactChanges = Parameters<typeof updateImpact>[1];
 
 export const ImpactPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
   const accounts = useAccounts();
-  const [impact, setImpact] = useState<Impact | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let current = true;
-    setLoading(true);
-    getImpact(id)
-      .then((loaded) => {
-        if (current) setImpact(loaded);
-      })
-      .catch((err) => {
-        console.error("Failed to load impact:", err);
-        if (current) setImpact(null);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [id]);
+  const { record: impact, setRecord: setImpact, loading } = useRecord("impact", id);
 
   // Save one field, keep the panel in step, and let open lists refresh
   const save = async (changes: ImpactChanges, shown: Partial<Impact>) => {
@@ -81,9 +62,11 @@ export const ImpactPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
       {impact && (
         <>
           {inactive && (
-            <MessageBar intent="warning">
-              <MessageBarBody>This impact is deactivated, so it can't be changed here.</MessageBarBody>
-            </MessageBar>
+            <DeactivatedNotice
+              type="impact"
+              id={id}
+              onRestored={() => setImpact((i) => (i ? { ...i, statecode: 0 } : i))}
+            />
           )}
           <TextField
             label="Name"

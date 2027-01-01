@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   makeStyles,
@@ -39,20 +39,21 @@ import {
   TextBulletListLtr20Regular,
   Grid20Regular,
 } from "@fluentui/react-icons";
-import { Idea, Account, Customer, Project, IdeaCategory, ideaCategoryLabels, TaskPriority, taskPriorityLabels, taskPriorityOrder } from "../types";
+import { Idea, Account, Project, IdeaCategory, ideaCategoryLabels, TaskPriority, taskPriorityLabels, taskPriorityOrder } from "../types";
 import {
-  getIdeas,
   createIdea,
   updateIdea,
   deactivateIdea,
-  getAccounts,
-  getCustomers,
-  getProjects,
 } from "../services/dataverseService";
 import { Pill, PriorityChoice } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { LoadFailed, RefreshFailed } from "../components/LoadFailed";
+import { lists } from "../data/records";
+import { useList } from "../hooks/useList";
+import { useAccounts, useContacts, useProjects } from "../hooks/useLookups";
+import { useRecordState } from "../hooks/useRecordState";
 import { unparkItem } from "../utils/parkingLot";
 
 const categoryOptions: { value: IdeaCategory; label: string }[] = [
@@ -207,13 +208,13 @@ const emptyForm: FormData = {
 export const Ideas: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { announceDeactivated } = useRecordState();
   const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [ideas, setIdeas] = useState<Idea[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [contacts, setContacts] = useState<Customer[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: ideas, setItems: setIdeas, loading, failed, reload } = useList(lists.ideas);
+  const accounts = useAccounts();
+  const contacts = useContacts();
+  const projects = useProjects();
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [formData, setFormData] = useState<FormData>(emptyForm);
@@ -227,59 +228,6 @@ export const Ideas: React.FC = () => {
     setViewMode(mode);
     localStorage.setItem("og-ideas-view-mode", mode);
   };
-
-  // quiet = refresh in place, without swapping the list for a spinner
-  const loadIdeas = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      const data = await getIdeas();
-      setIdeas(data);
-    } catch (err) {
-      console.error("Failed to load ideas:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadAccounts = useCallback(async () => {
-    try {
-      const data = await getAccounts();
-      setAccounts(data);
-    } catch (err) {
-      console.error("Failed to load accounts:", err);
-    }
-  }, []);
-
-  const loadContacts = useCallback(async () => {
-    try {
-      const data = await getCustomers();
-      setContacts(data);
-    } catch (err) {
-      console.error("Failed to load contacts:", err);
-    }
-  }, []);
-
-  const loadProjects = useCallback(async () => {
-    try {
-      const data = await getProjects();
-      setProjects(data);
-    } catch (err) {
-      console.error("Failed to load projects:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadIdeas();
-    loadAccounts();
-    loadContacts();
-    loadProjects();
-  }, [loadIdeas, loadAccounts, loadContacts, loadProjects]);
-
-  // An idea was changed in the side panel or on another page, or an account or contact it names was
-  useDataChanged(["idea", "account", "contact"], () => loadIdeas(true));
-  useDataChanged(["account"], loadAccounts);
-  useDataChanged(["contact"], loadContacts);
-  useDataChanged(["project"], loadProjects);
 
   // Auto-open the new dialog if ?new=true, or the idea's panel if ?view=<id>
   useEffect(() => {
@@ -315,7 +263,7 @@ export const Ideas: React.FC = () => {
 
   const handleSaveNew = async () => {
     setSaving(true);
-    try { await createIdea(buildIdeaPayload()); setDialogOpen(false); setFormData(emptyForm); loadIdeas(); notifyDataChanged("idea"); notify("Idea created"); }
+    try { await createIdea(buildIdeaPayload()); setDialogOpen(false); setFormData(emptyForm); notifyDataChanged("idea"); notify("Idea created"); }
     catch (err) { console.error("Failed to save idea:", err); notify("Failed to save idea", undefined, "error"); }
     finally { setSaving(false); }
   };
@@ -337,7 +285,7 @@ export const Ideas: React.FC = () => {
 
   const handleDeactivate = async (id: string) => {
     setSaving(true);
-    try { await deactivateIdea(id); unparkItem(id); notifyDataChanged("parking"); loadIdeas(true); notifyDataChanged("idea"); notify("Idea deactivated"); }
+    try { await deactivateIdea(id); unparkItem(id); notifyDataChanged("parking"); notifyDataChanged("idea"); announceDeactivated("idea", id); }
     catch (err) { console.error("Failed to deactivate idea:", err); notify("Failed to deactivate idea", undefined, "error"); }
     finally { setSaving(false); setDeactivateTarget(null); }
   };
@@ -449,8 +397,11 @@ export const Ideas: React.FC = () => {
         </Dialog>
       </div>
 
+      {failed && ideas.length > 0 && <RefreshFailed what="ideas" onRetry={reload} />}
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}><Spinner label="Loading ideas..." /></div>
+      ) : failed && ideas.length === 0 ? (
+        <LoadFailed what="ideas" onRetry={reload} />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
           <Subtitle1>{ideas.length === 0 ? "No ideas yet" : "No ideas match"}</Subtitle1>

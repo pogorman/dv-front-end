@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   makeStyles,
@@ -42,15 +42,18 @@ import {
 import { Impact, Account } from "../types";
 import { formatDate } from "../utils/formatDate";
 import {
-  getImpacts,
   createImpact,
   deactivateImpact,
-  getAccounts,
 } from "../services/dataverseService";
 import { Pill } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { LoadFailed, RefreshFailed } from "../components/LoadFailed";
+import { lists } from "../data/records";
+import { useList } from "../hooks/useList";
+import { useAccounts } from "../hooks/useLookups";
+import { useRecordState } from "../hooks/useRecordState";
 import { unparkItem } from "../utils/parkingLot";
 
 const useStyles = makeStyles({
@@ -208,11 +211,11 @@ const emptyForm: FormData = {
 export const Impacts: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { announceDeactivated } = useRecordState();
   const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [impacts, setImpacts] = useState<Impact[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: impacts, loading, failed, reload } = useList(lists.impacts);
+  const accounts = useAccounts();
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [formData, setFormData] = useState<FormData>(emptyForm);
@@ -226,37 +229,6 @@ export const Impacts: React.FC = () => {
     setViewMode(mode);
     localStorage.setItem("og-impacts-view-mode", mode);
   };
-
-  // quiet = refresh in place, without swapping the list for a spinner
-  const loadImpacts = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      const data = await getImpacts();
-      setImpacts(data);
-    } catch (err) {
-      console.error("Failed to load impacts:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadAccounts = useCallback(async () => {
-    try {
-      const data = await getAccounts();
-      setAccounts(data);
-    } catch (err) {
-      console.error("Failed to load accounts:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadImpacts();
-    loadAccounts();
-  }, [loadImpacts, loadAccounts]);
-
-  // An impact was changed in the side panel or on another page
-  useDataChanged(["impact"], () => loadImpacts(true));
-  useDataChanged(["account"], loadAccounts);
 
   // Auto-open the new dialog if ?new=true, or the impact's panel if ?view=<id>
   useEffect(() => {
@@ -303,7 +275,6 @@ export const Impacts: React.FC = () => {
       await createImpact(buildImpactPayload());
       setDialogOpen(false);
       setFormData(emptyForm);
-      loadImpacts();
       notifyDataChanged("impact");
       notify("Impact created");
     } catch (err) {
@@ -321,9 +292,8 @@ export const Impacts: React.FC = () => {
       // A deactivated record leaves the parking lot too
       unparkItem(id);
       notifyDataChanged("parking");
-      loadImpacts(true);
       notifyDataChanged("impact");
-      notify("Impact deactivated");
+      announceDeactivated("impact", id);
     } catch (err) {
       console.error("Failed to deactivate impact:", err);
       notify("Failed to deactivate impact", undefined, "error");
@@ -491,10 +461,13 @@ export const Impacts: React.FC = () => {
         </Dialog>
       </div>
 
+      {failed && impacts.length > 0 && <RefreshFailed what="impacts" onRetry={reload} />}
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
           <Spinner label="Loading impacts..." />
         </div>
+      ) : failed && impacts.length === 0 ? (
+        <LoadFailed what="impacts" onRetry={reload} />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
           <Subtitle1>{impacts.length === 0 ? "No impacts yet" : "No impacts match"}</Subtitle1>

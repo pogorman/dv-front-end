@@ -40,6 +40,8 @@ import {
   Sparkle24Regular,
   Sparkle24Filled,
   Search20Regular,
+  Archive24Regular,
+  Archive24Filled,
 } from "@fluentui/react-icons";
 import { useMsal } from "@azure/msal-react";
 import { useTheme } from "../context/ThemeContext";
@@ -347,6 +349,13 @@ const navSections: NavSection[] = [
     label: "",
     items: [
       {
+        key: "deactivated",
+        label: "deactivated",
+        path: "/deactivated",
+        icon: <Archive24Regular />,
+        iconActive: <Archive24Filled />,
+      },
+      {
         key: "about",
         label: "about this site",
         path: "/about",
@@ -368,6 +377,7 @@ const pageTitles: Record<string, string> = {
   "/projects": "projects",
   "/impacts": "impacts",
   "/summaries": "meetings",
+  "/deactivated": "deactivated",
   "/about": "about this site",
 };
 

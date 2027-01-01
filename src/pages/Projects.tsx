@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   makeStyles,
@@ -41,15 +41,18 @@ import {
 } from "@fluentui/react-icons";
 import { Project, Account } from "../types";
 import {
-  getProjects,
   createProject,
   deactivateProject,
-  getAccounts,
 } from "../services/dataverseService";
 import { Pill } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { LoadFailed, RefreshFailed } from "../components/LoadFailed";
+import { lists } from "../data/records";
+import { useList } from "../hooks/useList";
+import { useAccounts } from "../hooks/useLookups";
+import { useRecordState } from "../hooks/useRecordState";
 import { unparkItem } from "../utils/parkingLot";
 
 const columnSizes: Record<string, React.CSSProperties> = {
@@ -193,11 +196,11 @@ const emptyForm: FormData = {
 export const Projects: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { announceDeactivated } = useRecordState();
   const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: projects, loading, failed, reload } = useList(lists.projects);
+  const accounts = useAccounts();
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [formData, setFormData] = useState<FormData>(emptyForm);
@@ -210,37 +213,6 @@ export const Projects: React.FC = () => {
     setViewMode(mode);
     localStorage.setItem("og-projects-view-mode", mode);
   };
-
-  // quiet = refresh in place, without swapping the list for a spinner
-  const loadProjects = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      const data = await getProjects();
-      setProjects(data);
-    } catch (err) {
-      console.error("Failed to load projects:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadAccounts = useCallback(async () => {
-    try {
-      const data = await getAccounts();
-      setAccounts(data);
-    } catch (err) {
-      console.error("Failed to load accounts:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadProjects();
-    loadAccounts();
-  }, [loadProjects, loadAccounts]);
-
-  // A project was changed in the side panel or on another page, or an account it names was
-  useDataChanged(["project", "account"], () => loadProjects(true));
-  useDataChanged(["account"], loadAccounts);
 
   // Auto-open the new dialog if ?new=true, or the project's panel if ?view=<id>
   useEffect(() => {
@@ -285,7 +257,6 @@ export const Projects: React.FC = () => {
       await createProject(buildProjectPayload());
       setDialogOpen(false);
       setFormData(emptyForm);
-      loadProjects();
       notifyDataChanged("project");
       notify("Project created");
     } catch (err) {
@@ -303,9 +274,8 @@ export const Projects: React.FC = () => {
       // A deactivated record leaves the parking lot too
       unparkItem(id);
       notifyDataChanged("parking");
-      loadProjects(true);
       notifyDataChanged("project");
-      notify("Project deactivated");
+      announceDeactivated("project", id);
     } catch (err) {
       console.error("Failed to deactivate project:", err);
       notify("Failed to deactivate project", undefined, "error");
@@ -466,10 +436,13 @@ export const Projects: React.FC = () => {
         </Dialog>
       </div>
 
+      {failed && projects.length > 0 && <RefreshFailed what="projects" onRetry={reload} />}
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
           <Spinner label="Loading projects..." />
         </div>
+      ) : failed && projects.length === 0 ? (
+        <LoadFailed what="projects" onRetry={reload} />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
           <Subtitle1>{projects.length === 0 ? "No projects yet" : "No projects match"}</Subtitle1>

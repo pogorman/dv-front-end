@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   makeStyles,
@@ -42,16 +42,18 @@ import {
 import { MeetingSummary, Account, Project } from "../types";
 import { formatDate } from "../utils/formatDate";
 import {
-  getMeetingSummaries,
   createMeetingSummary,
   deactivateMeetingSummary,
-  getAccounts,
-  getProjects,
 } from "../services/dataverseService";
 import { Pill } from "../components/Pill";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { LoadFailed, RefreshFailed } from "../components/LoadFailed";
+import { lists } from "../data/records";
+import { useList } from "../hooks/useList";
+import { useAccounts, useProjects } from "../hooks/useLookups";
+import { useRecordState } from "../hooks/useRecordState";
 import { unparkItem } from "../utils/parkingLot";
 
 const columnSizes: Record<string, React.CSSProperties> = {
@@ -211,12 +213,12 @@ const emptyForm: FormData = {
 export const MeetingSummaries: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { announceDeactivated } = useRecordState();
   const { openRecord } = useRecordPanel();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [summaries, setSummaries] = useState<MeetingSummary[]>([]);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items: summaries, loading, failed, reload } = useList(lists.meetings);
+  const accounts = useAccounts();
+  const projects = useProjects();
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [formData, setFormData] = useState<FormData>(emptyForm);
@@ -230,48 +232,6 @@ export const MeetingSummaries: React.FC = () => {
     setViewMode(mode);
     localStorage.setItem("og-summaries-view-mode", mode);
   };
-
-  // quiet = refresh in place, without swapping the list for a spinner
-  const loadSummaries = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      const data = await getMeetingSummaries();
-      setSummaries(data);
-    } catch (err) {
-      console.error("Failed to load meeting summaries:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadAccounts = useCallback(async () => {
-    try {
-      const data = await getAccounts();
-      setAccounts(data);
-    } catch (err) {
-      console.error("Failed to load accounts:", err);
-    }
-  }, []);
-
-  const loadProjects = useCallback(async () => {
-    try {
-      const data = await getProjects();
-      setProjects(data);
-    } catch (err) {
-      console.error("Failed to load projects:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadSummaries();
-    loadAccounts();
-    loadProjects();
-  }, [loadSummaries, loadAccounts, loadProjects]);
-
-  // A meeting was changed in the side panel or on another page
-  useDataChanged(["meeting"], () => loadSummaries(true));
-  useDataChanged(["account"], loadAccounts);
-  useDataChanged(["project"], loadProjects);
 
   // Auto-open the new dialog if ?new=true, or the meeting's panel if ?view=<id>
   useEffect(() => {
@@ -323,7 +283,6 @@ export const MeetingSummaries: React.FC = () => {
       await createMeetingSummary(buildSummaryPayload());
       setDialogOpen(false);
       setFormData(emptyForm);
-      loadSummaries();
       notifyDataChanged("meeting");
       notify("Meeting summary created");
     } catch (err) {
@@ -341,9 +300,8 @@ export const MeetingSummaries: React.FC = () => {
       // A deactivated record leaves the parking lot too
       unparkItem(id);
       notifyDataChanged("parking");
-      loadSummaries(true);
       notifyDataChanged("meeting");
-      notify("Meeting summary deactivated");
+      announceDeactivated("meeting", id);
     } catch (err) {
       console.error("Failed to deactivate meeting summary:", err);
       notify("Failed to deactivate meeting summary", undefined, "error");
@@ -527,10 +485,13 @@ export const MeetingSummaries: React.FC = () => {
         </Dialog>
       </div>
 
+      {failed && summaries.length > 0 && <RefreshFailed what="meetings" onRetry={reload} />}
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
           <Spinner label="Loading meetings..." />
         </div>
+      ) : failed && summaries.length === 0 ? (
+        <LoadFailed what="meetings" onRetry={reload} />
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
           <Subtitle1>{summaries.length === 0 ? "No meetings yet" : "No meetings match"}</Subtitle1>

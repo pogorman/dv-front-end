@@ -13,6 +13,14 @@ export interface RecordRef {
 type Listener = (topic: DataTopic) => void;
 const listeners = new Set<Listener>();
 
+/** Be told about every change, whatever the kind. Returns the function that stops it. */
+export function subscribeToDataChanges(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /** Tell every open page and panel that records of this kind changed. */
 export function notifyDataChanged(topic: DataTopic): void {
   listeners.forEach((listener) => listener(topic));

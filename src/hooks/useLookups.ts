@@ -1,23 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
 import { Account, Customer, Project } from "../types";
-import { getAccounts, getCustomers, getProjects } from "../services/dataverseService";
-import { DataTopic, useDataChanged } from "../context/RecordPanelContext";
+import { lists } from "../data/records";
+import { useList } from "./useList";
 
-// Lists for the lookup dropdowns. Each one reloads when a record of that kind changes.
-function useLookup<T>(load: () => Promise<T[]>, topic: DataTopic, what: string): T[] {
-  const [items, setItems] = useState<T[]>([]);
-  const reload = useCallback(() => {
-    load()
-      .then(setItems)
-      .catch((err) => console.error(`Failed to load ${what}:`, err));
-  }, [load, what]);
-  useEffect(reload, [reload]);
-  useDataChanged([topic], reload);
-  return items;
-}
-
-const loadProjects = () => getProjects();
-
-export const useAccounts = (): Account[] => useLookup(getAccounts, "account", "accounts");
-export const useContacts = (): Customer[] => useLookup(getCustomers, "contact", "contacts");
-export const useProjects = (): Project[] => useLookup(loadProjects, "project", "projects");
+// Lists for the lookup dropdowns. They are the same shared lists the pages show,
+// so they are already loaded more often than not and stay current on their own.
+export const useAccounts = (): Account[] => useList(lists.accounts).items;
+export const useContacts = (): Customer[] => useList(lists.contacts).items;
+export const useProjects = (): Project[] => useList(lists.projects).items;

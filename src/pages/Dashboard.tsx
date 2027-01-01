@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Link, Spinner, Tab, TabList, Tooltip, makeStyles, tokens } from "@fluentui/react-components";
 import { Add20Regular, CheckmarkCircle20Regular } from "@fluentui/react-icons";
 import { ActionItem, TaskPriority, TaskStatus } from "../types";
-import { getActionItems, updateActionItem } from "../services/dataverseService";
+import { updateActionItem } from "../services/dataverseService";
 import { PriorityChoice, StatusChoice } from "../components/Pill";
 import { Segmented } from "../components/Segmented";
 import { useNotification } from "../context/NotificationContext";
-import { notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { notifyDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { lists } from "../data/records";
+import { useList } from "../hooks/useList";
 import { formatDate, parseDate } from "../utils/formatDate";
 import {
   COMPLETE_STATUS,
@@ -208,32 +210,14 @@ export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { notify } = useNotification();
   const { openRecord } = useRecordPanel();
-  const [items, setItems] = useState<ActionItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  // The shared task list: shown at once if another page already loaded it, then refreshed
+  const { items, setItems, loading, failed: loadFailed, reload: load } = useList(lists.tasks);
+  // Tasks from an earlier load stay on screen if a refresh fails
+  const failed = loadFailed && items.length === 0;
   const [tab, setTab] = useState<"today" | "insights">("today");
   const [typeFilter, setTypeFilter] = useState<TaskTypeFilter>(
     () => (localStorage.getItem(FILTER_KEY) as TaskTypeFilter) || "all"
   );
-
-  // quiet = refresh in place, without swapping the page for a spinner
-  const load = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
-    try {
-      setItems(await getActionItems());
-      setFailed(false);
-    } catch (err) {
-      console.error("Failed to load tasks:", err);
-      if (!quiet) setFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-  useDataChanged(["task"], () => load(true));
 
   const chooseType = (value: TaskTypeFilter) => {
     setTypeFilter(value);

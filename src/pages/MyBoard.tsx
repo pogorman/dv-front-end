@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Button,
   Input,
@@ -25,12 +25,15 @@ import {
   MoreHorizontal20Regular,
 } from "@fluentui/react-icons";
 import { ActionItem, TaskPriority, TaskStatus } from "../types";
-import { createActionItem, deactivateActionItem, getActionItems, updateActionItem } from "../services/dataverseService";
+import { createActionItem, deactivateActionItem, updateActionItem } from "../services/dataverseService";
 import { ConfirmDeactivateDialog, DeactivateTarget } from "../components/ConfirmDeactivateDialog";
 import { PriorityChoice, PriorityPill } from "../components/Pill";
 import { Segmented } from "../components/Segmented";
 import { useNotification } from "../context/NotificationContext";
 import { RecordType, notifyDataChanged, useDataChanged, useRecordPanel } from "../context/RecordPanelContext";
+import { lists, records } from "../data/records";
+import { useList } from "../hooks/useList";
+import { useRecordState } from "../hooks/useRecordState";
 import { formatDate, isOverdue } from "../utils/formatDate";
 import {
   MAX_PARKED_ITEMS,
@@ -315,14 +318,18 @@ const useStyles = makeStyles({
 export const MyBoard: React.FC = () => {
   const styles = useStyles();
   const { notify } = useNotification();
+  const { restore, announceDeactivated } = useRecordState();
   const { openRecord } = useRecordPanel();
-  const [items, setItems] = useState<ActionItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
   const [typeFilter, setTypeFilter] = useState<TaskTypeFilter>(
     () => (localStorage.getItem(FILTER_KEY) as TaskTypeFilter) || "work"
   );
   const [showInactive, setShowInactive] = useState(false);
+  // The shared task list (active or deactivated): shown at once if already loaded, then refreshed
+  const { items, setItems, loading, failed: loadFailed, reload: load } = useList(
+    showInactive ? records.task.inactive : lists.tasks
+  );
+  // Tasks from an earlier load stay on screen if a refresh fails
+  const failed = loadFailed && items.length === 0;
   const [parked, setParked] = useState<ParkedItemRef[]>(() => getParkedItems());
   const [isParkingCollapsed, setIsParkingCollapsed] = useState(
     () => localStorage.getItem(PARKING_COLLAPSED_KEY) === "true"
@@ -336,27 +343,6 @@ export const MyBoard: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<DeactivateTarget | null>(null);
 
-  // quiet = refresh in place, without swapping the board for a spinner
-  const load = useCallback(
-    async (quiet = false) => {
-      if (!quiet) setLoading(true);
-      try {
-        setItems(await getActionItems(showInactive ? 1 : 0));
-        setFailed(false);
-      } catch (err) {
-        console.error("Failed to load tasks:", err);
-        if (!quiet) setFailed(true);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [showInactive]
-  );
-
-  useEffect(() => {
-    load();
-  }, [load]);
-  useDataChanged(["task"], () => load(true));
   useDataChanged(["parking"], () => setParked(getParkedItems()));
 
   const chooseType = (value: TaskTypeFilter) => {
@@ -468,7 +454,7 @@ export const MyBoard: React.FC = () => {
       refreshParked();
       setItems((current) => current.filter((t) => t.tdvsp_actionitemid !== id));
       notifyDataChanged("task");
-      notify("Task deactivated");
+      announceDeactivated("task", id);
     } catch (err) {
       console.error("Failed to deactivate task:", err);
       notify("Failed to deactivate task", undefined, "error");
@@ -740,6 +726,16 @@ export const MyBoard: React.FC = () => {
                         ) : (
                           <span />
                         )}
+                        {showInactive && (
+                          <Button
+                            appearance="subtle"
+                            size="small"
+                            aria-label={`Restore ${task.tdvsp_name}`}
+                            onClick={() => restore("task", id)}
+                          >
+                            Restore
+                          </Button>
+                        )}
                         {canEdit && (
                           <Menu>
                             <MenuTrigger disableButtonEnhancement>
@@ -784,7 +780,7 @@ export const MyBoard: React.FC = () => {
       )}
 
       {showInactive && !loading && !failed && (
-        <span className={styles.note}>Deactivated tasks are shown for reference and can't be changed here.</span>
+        <span className={styles.note}>Deactivated tasks can't be changed here. Restore one to bring it back to the board.</span>
       )}
 
       <ConfirmDeactivateDialog

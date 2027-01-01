@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from "react";
-import { MessageBar, MessageBarBody } from "@fluentui/react-components";
+import React from "react";
 import { Idea, IdeaCategory, TaskPriority, ideaCategoryLabels, taskPriorityLabels, taskPriorityOrder } from "../types";
-import { deactivateIdea, getIdea, updateIdea } from "../services/dataverseService";
+import { deactivateIdea, updateIdea } from "../services/dataverseService";
 import { FieldRow, PanelSection, RecordPanel, SelectField, SelectOption, TextField } from "../components/RecordPanel";
 import { DeactivateButton, ParkButton } from "../components/PanelActions";
 import { NotesTimeline } from "../components/NotesTimeline";
 import { notifyDataChanged } from "../context/RecordPanelContext";
 import { useAccounts, useContacts, useProjects } from "../hooks/useLookups";
+import { DeactivatedNotice } from "../components/DeactivatedNotice";
+import { useRecord } from "../hooks/useRecord";
 import { PanelProps } from "./panelTypes";
 
 const categoryOptions: SelectOption[] = (Object.keys(ideaCategoryLabels) as string[]).map((c) => ({
@@ -21,27 +22,7 @@ export const IdeaPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
   const accounts = useAccounts();
   const contacts = useContacts();
   const projects = useProjects();
-  const [idea, setIdea] = useState<Idea | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let current = true;
-    setLoading(true);
-    getIdea(id)
-      .then((loaded) => {
-        if (current) setIdea(loaded);
-      })
-      .catch((err) => {
-        console.error("Failed to load idea:", err);
-        if (current) setIdea(null);
-      })
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [id]);
+  const { record: idea, setRecord: setIdea, loading } = useRecord("idea", id);
 
   // Save one field, keep the panel in step, and let open lists refresh
   const save = async (changes: IdeaChanges, shown: Partial<Idea>) => {
@@ -88,9 +69,11 @@ export const IdeaPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
       {idea && (
         <>
           {inactive && (
-            <MessageBar intent="warning">
-              <MessageBarBody>This idea is deactivated, so it can't be changed here.</MessageBarBody>
-            </MessageBar>
+            <DeactivatedNotice
+              type="idea"
+              id={id}
+              onRestored={() => setIdea((i) => (i ? { ...i, statecode: 0 } : i))}
+            />
           )}
           <TextField
             label="Name"
