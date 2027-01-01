@@ -344,7 +344,8 @@ def build_pdf():
         "finished the review's remaining suggestions: a new build tool and tests, lists "
         "that load once, a way to restore deactivated records, a sidebar that fits a "
         "phone, and a chat with no secret in it. Phase 18 found out why the chat's agent "
-        "said there were no tasks, and gave it instructions."
+        "said there were no tasks, and gave it instructions. Phase 19 closed the agent to "
+        "anyone who has not signed in."
     )
 
     # ====================================================================
@@ -964,7 +965,7 @@ def build_pdf():
                 "Vitest and Testing Library run the tests. The first ones covered the "
                 "helpers that already existed (dates, the parking lot, status and priority "
                 "names). Every later round wrote its test first and watched it fail. There "
-                "are 94 tests.",
+                "were 94 tests at the end of this phase, and 117 after Phase 19.",
                 "npm run deploy:portal replaced the list of copy commands. It tests, "
                 "builds, checks that the build is fit to be served from /work, and only "
                 "then touches the portal repo.",
@@ -1108,6 +1109,70 @@ def build_pdf():
             ("Left for the owner:", (
                 "those two settings in Copilot Studio, then a check that the chat still "
                 "works."
+            )),
+        ],
+    )
+
+    pdf.phase_box(
+        19, "Closing the Agent",
+        "The same night, the two settings Phase 18 left for the owner, and the small "
+        "things the review had noticed and left alone.",
+        [
+            ("Prompt pattern:", (
+                '"do what you need to do."'
+            )),
+            ("One setting at a time,", (
+                "so that each change could be told apart from the next. First, sign-in "
+                "required for every conversation. The script that had read and changed "
+                "records without signing in was run again: it got a sign-in card and no "
+                "data."
+            )),
+            ("The app's silent sign-in had never run, and was wrong.", (
+                "The chat was written to wait for a sign-in request in one form and answer "
+                "in another; the agent sends neither. It sends a sign-in card that says it "
+                "will also take a token the user already has. The chat now looks for that "
+                "card, answers it with the user's token, and keeps the card off the "
+                "screen; if the agent does not take the token, the card is shown. The test "
+                "was written first, as a small piece of logic with no browser in it "
+                "(src/utils/signInExchange.ts)."
+            )),
+            ("A message nobody should see.", (
+                'The agent said "I\'ll need you to sign in" before every sign-in. With a '
+                "silent sign-in that sentence was the only visible part of it, so it was "
+                "taken out of the agent's Sign in topic."
+            )),
+            ("Second, the agent's Dataverse tool was moved", (
+                "from its maker's credentials to the signed-in user's. The first question "
+                'then gets "Let\'s get you connected first" and a link; the page it opens '
+                "connected Dataverse with the account already signed in, and the answer "
+                "arrived in the chat. Later conversations go straight to the answer."
+            )),
+            ("Checked in the app's own chat window, against live data:", (
+                "the greeting with no sign-in shown, open tasks, a follow-up question, "
+                "adding a task (it asks first), and deactivating one (it says it "
+                "deactivates instead of deleting, and asks first). Each was compared with "
+                "what Dataverse held."
+            )),
+            ("One fix that was taken back.", (
+                'The agent\'s "today" is the UTC date, so on a US evening it calls a task '
+                "due today overdue. A line was added to its instructions with two "
+                "formulas, the time now and the user's time zone. The agent answered the "
+                'first question of a conversation and replied "I\'m not sure how to help '
+                'with that" to every one after it, and still used the UTC date. The line '
+                "was removed, follow-up questions worked again, and the UTC date is back "
+                "on the list of things not done. The lesson: test an agent change with a "
+                "second and a third question, not only the first."
+            )),
+            ("Small things from the review:", (
+                "note text is cleaned before it is put on the page (formatting is kept; "
+                "scripts, images, frames and anything that runs on a click are removed); "
+                "the sign-in page follows the light or dark theme instead of always being "
+                'dark; Accounts and Contacts say "New Account" and "New Contact" like '
+                "every other page."
+            )),
+            ("Left for the owner:", (
+                "regenerate the agent's Direct Line secrets, and pick a new model for the "
+                "agent before 15 February 2027."
             )),
         ],
     )

@@ -166,7 +166,7 @@ The application is secured with Azure Active Directory (Azure AD) authentication
 | **Web Channel Security** | If "Require secured access" is turned on in Copilot Studio, the token endpoint stops working. The chat would then need a server-side token exchange, which this app does not have |
 | **Deploy Check** | `scripts/portal-build.ts` stops a build that contains a Direct Line secret exchange (`directline/tokens/generate`) from reaching the portal |
 | **SSO Integration** | User's Azure AD token (scoped to `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`) is exchanged with the bot for authenticated context |
-| **Token Exchange Flow** | When the bot sends a `signin/tokenExchange` invoke, the app responds with the user's SSO token — no manual login prompt is shown |
+| **Token Exchange Flow** | The agent opens every conversation with a sign-in card. The app answers it with the user's SSO token (a `signin/tokenExchange` invoke) and hides the card — no manual login prompt is shown |
 | **Conversation Isolation** | Each chat session gets a unique conversation token; user identity is passed from MSAL account info |
 | **Upload Restriction** | File upload button is hidden in Web Chat (`hideUploadButton: true`) |
 
@@ -855,7 +855,7 @@ Full CRUD management for customer accounts.
 
 Clicking a related record opens it in the panel, with **Back** to return to the account.
 
-**New form** ("Add Account"): Name (required), Parent Account (dropdown of existing accounts)
+**New form** ("New Account"): Name (required), Parent Account (dropdown of existing accounts)
 
 ### 8.4 Contacts (`pages/Contacts.tsx`, `panels/ContactPanel.tsx`)
 
@@ -865,7 +865,7 @@ CRUD for contact records linked to accounts.
 
 **Side Panel:** First name, Last name (required), Job title, Account, Email, Phone, then a Related ideas list (each idea opens in the panel)
 
-**New form** ("Add Contact"): First Name and Last Name (both required), Email, Phone, Job Title, Account (dropdown)
+**New form** ("New Contact"): First Name and Last Name (both required), Email, Phone, Job Title, Account (dropdown)
 
 ### 8.5 Action Items / Tasks (`pages/Tasks.tsx`, `panels/TaskPanel.tsx`)
 
@@ -1015,7 +1015,7 @@ The app includes a floating AI chat widget (bottom-right corner) connected to a 
 ┌─────────────────────────────────────────────┐
 │ Microsoft Copilot Studio Agent               │
 │                                               │
-│  SSO: signin/tokenExchange invoke activity    │
+│  SSO: sign-in card -> signin/tokenExchange    │
 │  Greeting: startConversation event trigger    │
 │  Avatar: /work/images/og_logo_white.png       │
 └─────────────────────────────────────────────┘
@@ -1041,18 +1041,19 @@ There is no Direct Line secret, and no `.env` file is needed.
 ### SSO Token Exchange Flow
 
 1. App acquires Azure AD token for scope `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`
-2. When the bot sends a `signin/tokenExchange` invoke activity, the Web Chat store middleware intercepts it
-3. The middleware posts a `signin/tokenExchange` event back with the user's SSO token
+2. The agent opens every conversation with a sign-in card, which the Web Chat store middleware (`src/utils/signInExchange.ts`) holds back
+3. The middleware answers with a `signin/tokenExchange` invoke activity carrying the user's SSO token
 4. The bot validates the token and establishes authenticated context
-5. No manual sign-in card or popup is shown to the user
+5. No manual sign-in card or popup is shown to the user. If the agent does not take the token, the card is shown so the user can sign in by hand
 
 ### Security Controls
 
 - **No secret in the app** — There is no Direct Line secret in the source or in the build. Until December 2026 one was compiled into the bundle, where anyone could read it. The chat now gets a short-lived conversation token from the agent's own token endpoint
-- **The token endpoint is open** — It starts a conversation for anyone who has its address. What protects the agent is its own sign-in (Entra ID, set in Copilot Studio under Settings > Security > Authentication), so nothing the agent can read or do should be reachable before sign-in
+- **The token endpoint is open** — It starts a conversation for anyone who has its address. What protects the agent is its own sign-in (Entra ID, set in Copilot Studio under Settings > Security > Authentication to "Require users to sign in"), so nothing the agent can read or do is reachable before sign-in. Checked on 31 December 2026: a caller that has not signed in gets a sign-in card and no data
+- **The agent acts as the user** — Its Dataverse tool uses the signed-in user's credentials, not its maker's, so it can read and change only what that user can. Each user connects once, from a link the agent sends the first time they ask something
 - **"Require secured access"** — If this Web channel security setting is turned on in Copilot Studio, the token endpoint stops working. The chat would then need a server-side token exchange, which this app does not have
 - **Deploy check** — `scripts/portal-build.ts` stops a build that contains a Direct Line secret exchange (`directline/tokens/generate`) before it is copied to the portal
-- **SSO token** is scoped specifically to the bot's custom API scope — it cannot access Dataverse or other resources
+- **SSO token** is scoped specifically to the bot's custom API scope — it cannot access Dataverse or other resources. It tells the agent who the user is
 - **User identity** is passed from the MSAL account (localAccountId + name) to the bot
 - **File uploads** are disabled in the Web Chat configuration
 - **Conversation persistence** — Closing the chat window hides it; it is not removed from the page. Reopening it shows the same conversation. The conversation ends when the reset button is clicked or the page is reloaded or closed
@@ -1285,7 +1286,7 @@ The **sidebar** (left) organizes pages into sections:
 
 **Creating a record:**
 1. Navigate to the relevant page (e.g., tasks)
-2. Click the **"New"** button in the top-right (**Add Account** and **Add Contact** on those pages)
+2. Click the **"New"** button in the top-right (**New Task**, **New Account**, and so on)
 3. Fill in the form fields and click **Save**
 4. Alternatively, press **Ctrl+K**, type a name, and choose **Create task** or **Create idea**; or click **Add task** in a column on My Board
 
@@ -1483,7 +1484,7 @@ npm run deploy:portal  # Test, build, check, and copy the build into the portal 
 
 ### Tests
 
-Tests run on Vitest with Testing Library, in jsdom. `npm test` runs them once: 94 tests in 15 files as of 31 December 2026.
+Tests run on Vitest with Testing Library, in jsdom. `npm test` runs them once: 117 tests in 18 files as of 31 December 2026.
 
 - **Covered:** the data layer (`dataverseService`, `listCache`, `copilotService`), the hooks (`useList`, `useRecord`, `useRecordState`), the shell (`AppShell`), the chat launcher (`CopilotChat`), the Deactivated page, the helpers in `utils/`, and the deploy checks (`scripts/portal-build.ts`)
 - **Not covered yet:** the list pages, the side panels, the board, and the command bar have no tests of their own

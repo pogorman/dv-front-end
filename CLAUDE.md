@@ -55,8 +55,8 @@ src/
 │   ├── Dashboard.tsx        # Home (`/`): date, one-sentence headline, Today tab (Overdue, Next 7 days, Top priority, Waiting on others) and Insights tab
 │   ├── Insights.tsx         # The Insights tab: four figures, status ring (SVG), priority / task type / tasks-by-account bars (Recharts)
 │   ├── MyBoard.tsx          # Status board: six status columns of tasks, drag to change status, "Add task" per column, collapsible parking lot above
-│   ├── Accounts.tsx         # List (DataGrid) + tile view toggle, search, "Add Account" dialog; a name opens the account panel
-│   ├── Contacts.tsx         # List + tile view toggle, search, "Add Contact" dialog; a name opens the contact panel
+│   ├── Accounts.tsx         # List (DataGrid) + tile view toggle, search, "New Account" dialog; a name opens the account panel
+│   ├── Contacts.tsx         # List + tile view toggle, search, "New Contact" dialog; a name opens the contact panel
 │   ├── Tasks.tsx            # Action items: list + tile view toggle, search, Work/Personal/Learning/All filter, "New Task" dialog, status and priority menus in place
 │   ├── Impacts.tsx          # List + tile view toggle, search, "New Impact" dialog
 │   ├── Ideas.tsx            # List + tile view toggle, search, "New Idea" dialog (category, priority, account, project, contact), priority menu in place
@@ -80,7 +80,7 @@ src/
 ├── services/       # dataverseService.ts (Dataverse Web API) and copilotService.ts (the chat's conversation token)
 ├── test/           # Test helpers: setup.ts, render.tsx (renderInApp), matchMedia.ts (mockScreen, resizeScreen)
 ├── types/          # TypeScript interfaces (index.ts)
-└── utils/          # Helper functions (formatDate.ts, parkingLot.ts, taskMeta.ts, steadyConnection.ts)
+└── utils/          # Helper functions (formatDate.ts, parkingLot.ts, taskMeta.ts, steadyConnection.ts, signInExchange.ts, safeNoteHtml.ts)
 agent/
 └── instructions.md # The Copilot Studio agent's instructions, word for word (see Copilot Studio Integration)
 index.html          # The page Vite builds from (it moved here from public/)
@@ -214,6 +214,7 @@ Values: 468510000 (Personal), 468510001 (Work), 468510002 (Learning)
   - Add notes with optional file attachments (stored as base64 in Dataverse)
   - Download attached files
   - Delete notes (actual deletion, not deactivation)
+  - Note text can be formatted (HTML), so it goes through `safeNoteHtml()` before it is shown: paragraphs, lists, tables, bold, italic and web links are kept; scripts, images, frames, forms, styles and anything that runs on a click are removed. Never put `note.notetext` on the page without it
 - **Parking Lot** - A short list of records to come back to, shown on My Board above the columns. It holds up to five records of any kind (`MAX_PARKED_ITEMS` in `parkingLot.ts`). Three ways to fill it: the Park button in any record's side panel (`ParkButton`, which reads Unpark when the record is parked), Park in a board card's "..." menu, or dragging a card onto the bar. Each tile shows the name and the kind of record; click the name to open the record, drag tiles to reorder them (`reorderParkedItems()`), click X to remove one. The header shows "n of 5" and collapses the bar; the state is persisted to localStorage (`og-board-parking-collapsed`) and the bar opens by itself when a card is dragged over it. `parkingLot.ts` stores `ParkedItemRef { id, name, entityType, route }` in localStorage (`og-central-parking-lot`). Entity types: actionitem, idea, account, contact, project, impact, summary. Deactivating a record also unparks it.
 - **Copilot Chat** - Floating rocket icon button (bottom-right, inline SVG rocket, no background/border) opens a chat window connected to the Copilot Studio agent. The rocket is the only place that still uses the rocket icon; the favicon, sidebar brand icon, and login page use a checkmark-in-circle. `CopilotChat.tsx` is the button and the window's frame; `CopilotChatBody.tsx` holds Bot Framework Web Chat and is downloaded only when the rocket is first used (hovering or focusing the rocket starts the download early). There is no secret in the app: see Copilot Studio Integration below. The window is at most 400 by 600 and shrinks to fit a phone. Closing it hides it and keeps the conversation; the clear button (`ArrowReset24Regular`) starts a new one. Bot avatar uses the O'G logo (`${import.meta.env.BASE_URL}images/og_logo_white.png`).
 - **Deactivated** (`/deactivated`, `Deactivated.tsx`) - Every deactivated record, grouped by kind with a count. A name opens the record in the side panel (read-only, with a Restore button at the top); Restore on a row brings it back without opening it. Shows "Nothing is deactivated" when there is nothing to list.
@@ -271,18 +272,29 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 
 **The agent** is `o'g` (schema name `auto_agent_s82bp`) in the `og-dv` environment. It has one tool, the Microsoft Dataverse MCP Server, and no knowledge sources. Its instructions are kept in `agent/instructions.md`, word for word what is in Copilot Studio (the agent > Overview > Instructions). They tell it which tables My Work uses: a "task" is a row in `tdvsp_actionitem`, not in Dataverse's built-in `task` table. Without them it answered "no tasks" to "What tasks do I have?" (found and fixed 31 December 2026: it searched for "tasks", found the built-in table, and read that). Change the file and the agent together, publish the agent, and ask it the question again. Another agent in the same environment, Compass, also describes itself as the My Work assistant; this app does not use it.
 
-**What protects the agent: nothing yet.** Its sign-in is set in Copilot Studio (Settings > Security > Authentication: "Authenticate manually", Entra ID) to "as needed", and the Dataverse tool runs on the maker's connection (MOD Administrator, a System Administrator), not the user's. So the agent never needs the user's sign-in and never asks for it. On 31 December 2026 a script with no sign-in got a token from the token endpoint, read tasks, created one and deactivated one. Anyone who has the endpoint's address, which is in this public repo, can do the same to anything in `og-dv`. The instructions tell the agent not to delete records or touch tables, but instructions are not a control. The fix is in Copilot Studio and is the owner's to make: see Not done yet. If Web channel security ("Require secured access") is ever turned on in Copilot Studio, the token endpoint stops working and the chat needs a server-side token exchange instead.
+**Keep `{` and `}` out of the instructions.** Copilot Studio reads braces as a formula. On 31 December 2026 a line with `{Text(Now(), ...)}` and `{System.Conversation.LocalTimeZone}` was added to give the agent the user's local date. The agent then answered the first question of a conversation and replied "I'm not sure how to help with that" to every one after it, and still used the UTC date. The line was taken out the same night and follow-up questions worked again.
+
+**What protects the agent** (two settings in Copilot Studio, turned on and checked on 31 December 2026):
+
+- **Sign-in is always required** (Settings > Security > Authentication: "Authenticate manually", Entra ID, "Require users to sign in"). A caller that has not signed in gets the agent's sign-in card and no data, whatever it asks. Only accounts in the app's own tenant can sign in, because the app registration is single-tenant.
+- **The Dataverse tool uses the signed-in user's credentials**, not the maker's (the tool's "Credentials to use" is "End user credentials"; in its YAML, `mode: Invoker`). Through the agent a person can read and change only what they can already read and change in Dataverse.
+- **The chat signs the user in without showing anything.** The agent opens every conversation with a sign-in card. `CopilotChatBody` answers it with the Entra token the user already has (`src/utils/signInExchange.ts`) and keeps the card off the screen. If the agent does not take the token, the card is shown, so the user can still sign in by hand. The agent's Sign in topic no longer says "I'll need you to sign in" first: with a silent sign-in that message was the only thing the user saw of it.
+- **Each user connects once.** The first question a person ever asks gets "Let's get you connected first" with an Open connection manager link. That page, in Copilot Studio, shows Microsoft Dataverse as connected, and the answer then arrives in the chat (Retry asks again if it does not). It does not come back in later conversations.
+
+Until that date neither setting was on: sign-in was "as needed", which was never, and the tool ran on the maker's connection, a System Administrator. A script with no sign-in read tasks, created one and deactivated one, and the token endpoint's address is in this public repo. The same script now gets the sign-in card and nothing else. The instructions also tell the agent not to delete records or touch tables, but instructions are not a control; the two settings are. If Web channel security ("Require secured access") is ever turned on in Copilot Studio, the token endpoint stops working and the chat needs a server-side token exchange instead.
 
 **Azure AD App Registration Requirements:**
 - Exposed API scope: `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`
 - Redirect URI (Web): `https://token.botframework.com/.auth/web/redirect`
 - Power Platform API permission (`https://api.powerplatform.com/.default`)
 
+Microsoft's guidance is two registrations, one for the agent's sign-in and one for the page that hosts the chat. This app uses one for both, and the silent sign-in works with it.
+
 **How it works:**
 1. User clicks rocket icon button (bottom-right corner). `CopilotChat.tsx` downloads `CopilotChatBody.tsx` (and Web Chat with it) if it has not already
 2. `CopilotChatBody` acquires an SSO token via MSAL for the bot's custom scope
 3. `fetchDirectLineToken()` in `copilotService.ts` gets a conversation token from the agent's token endpoint (a plain GET, no secret, no sign-in token)
-4. Creates the Direct Line connection and a Web Chat store with middleware that answers `signin/tokenExchange` invoke activities with the SSO token
+4. Creates the Direct Line connection and a Web Chat store with middleware that answers the agent's sign-in card with the SSO token (a `signin/tokenExchange` invoke) and hides the card
 5. Sends `startConversation` event once connected to trigger bot greeting
 6. Renders Bot Framework Web Chat with a stand-in for the connection (`steadyConnection`)
 
@@ -298,13 +310,14 @@ As of 31 December 2026:
 - **Data.** The seeded demo records were deleted from Dataverse on purpose, so the app opens on its empty first-run state. One portal contact remains in `contacts`.
 - **The last four review suggestions are done** (Phase 17 in the same doc): the app builds with Vite, lists are shared and no longer capped at 100, deactivated records can be restored, the sidebar fits a phone, the chat loads on demand and holds no secret, and `npm run deploy:portal` replaces the manual copy.
 - **The chat answers from the right tables.** The agent had no instructions and read Dataverse's built-in `task` table, so it said there were no tasks. It now has instructions (`agent/instructions.md`), published on 31 December 2026. Checked against live data with test records: open tasks, overdue, personal, finished and deactivated tasks, ideas, meetings, adding a task and deactivating one. It asks before it changes anything and deactivates instead of deleting.
-- **Tests.** 94 tests in 15 files run with `npm test`. They cover the data layer, the hooks, the shell, the chat launcher, the Deactivated page and the deploy checks. The list pages, the side panels, the board and the command bar have no tests of their own yet.
+- **The agent is closed to anyone who has not signed in**, and works with the signed-in user's own Dataverse access (see Copilot Studio Integration). Checked the same day: a script with no sign-in gets a sign-in card and no data; in the app's chat the sign-in is silent, and reading, adding and deactivating tasks all work.
+- **Note text is cleaned before it is shown** (`src/utils/safeNoteHtml.ts`), the sign-in page follows the light or dark theme, and Accounts and Contacts say "New Account" and "New Contact" like every other page.
+- **Tests.** 117 tests in 18 files run with `npm test`. They cover the data layer, the hooks, the shell, the chat launcher, the chat's silent sign-in, note cleaning, the Deactivated page and the deploy checks. The list pages (beyond the create button on two of them), the side panels, the board and the command bar have no tests of their own yet.
 
 ### Not done yet
 
 For the owner, in Copilot Studio (not in this repo):
 
-- **Close the agent to people who have not signed in. This is the urgent one.** Today anyone with the token endpoint's address can read and change `og-dv` through the agent, as a System Administrator (see Copilot Studio Integration). Two settings, both in Copilot Studio: Settings > Security > Authentication, "Require users to sign in"; and on the Dataverse MCP Server tool, use the end user's credentials instead of the maker's. Neither has been tried with this app. The chat already answers the agent's silent sign-in request (`signin/tokenExchange`), but that path has never run, so test the chat straight after.
 - **Regenerate the agent's Direct Line secrets** (Settings > Security > Web channel security). The old secret was readable in every build published before 31 December 2026. The app no longer uses it, so regenerating breaks nothing here.
 - **Pick a new model for the agent before 15 February 2027.** It runs on Claude Sonnet 4.6, which the cheat sheets' open items list as retiring in Copilot Studio that day. Ask it "What tasks do I have?" again after the change.
 
@@ -314,10 +327,10 @@ Smaller things noticed and left alone:
 
 - The related lists inside the account and contact panels (`getXxxByAccount`, `getXxxByContact`) still read a single page. They were never capped at 100, and one page is Dataverse's default of up to 5,000 rows, but they do not go through `listRequest`. Notes read the newest 50.
 
-- `NotesTimeline.tsx` renders note text with `dangerouslySetInnerHTML` and does not sanitize it.
-- The sign-in page (`Login.tsx`) has a hard-coded dark background, so in light mode it is a white card on black.
-- Button wording differs: "Add Account" and "Add Contact" on those two pages, "New ..." everywhere else.
-- The agent's "today" is the UTC date. In the evening in the US it dates a new task tomorrow and can call a task due today overdue.
+- The agent's "today" is the UTC date. In the evening in the US it dates a new task tomorrow and calls a task due today overdue. One fix was tried and taken out (see "Keep `{` and `}` out of the instructions"). The chat does send the user's time zone with every message (`localTimezone`, for example `America/Chicago`), so the agent can be told; the way Microsoft documents is a topic that sets a variable from `Conversation.LocalTimeZoneOffset`. Test any fix with a second and a third question, not only the first.
+- The agent answers only about the user's records. Anything else, including "what is today's date?", gets "I'm not sure how to help with that", and three of those in a row gets the untouched Escalate message ("Escalating to a representative is not currently configured").
+- The very first silent sign-in after sign-in was made required showed the Login card for a moment and then signed in anyway. The next eight conversation starts showed no card. Not reproduced, cause not found.
+- The first time a user connects (see "Each user connects once"), a second Copilot Studio tab opened by itself and closed again. Where it came from was not found. It has not happened since.
 - Four conversations with the agent at once got one "GenAIToolPlannerRateLimitReached" error. One at a time never did.
 - A parked record that no longer exists keeps its tile. Opening it shows "couldn't be opened"; the X removes it.
 - `src/pages/Activities.tsx` and `src/pages/Customers.tsx` are not routed, and `public/images/banner-bg.png` is not referenced.

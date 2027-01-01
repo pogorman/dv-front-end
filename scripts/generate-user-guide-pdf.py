@@ -571,8 +571,7 @@ def build_pdf():
     pdf.numbered_item(1, "Go to the page (for example, tasks)")
     pdf.numbered_item(
         2,
-        "Click the New button at the top right. On accounts and contacts it is called Add "
-        "Account and Add Contact."
+        "Click the New button at the top right (New Task, New Account, and so on)."
     )
     pdf.numbered_item(3, "Fill in the form and click Save")
     pdf.body_text(
@@ -838,9 +837,13 @@ def build_pdf():
     pdf.body_text(
         "Click the rocket icon button (bottom-right corner) to open the AI chat panel. The "
         "first time you open it in a visit it takes a moment longer, while the chat loads. "
-        "The assistant connects via SSO -- no additional sign-in needed. Close and reopen "
-        "the panel to continue the same conversation. The chat adapts to your current "
-        "theme, and on a phone it fits the screen."
+        "The assistant connects via SSO -- no additional sign-in needed. The first time "
+        'you ever ask it something it replies "Let\'s get you connected first": click Open '
+        "connection manager, wait for the page to show Microsoft Dataverse as connected, "
+        "and come back. The answer arrives in the chat, or click Retry. You are not asked "
+        "again. It answers as you: it can read and change only what you can. Close and "
+        "reopen the panel to continue the same conversation. The chat adapts to your "
+        "current theme, and on a phone it fits the screen."
     )
     pdf.body_text(
         "Click the reset button (circular arrow icon) in the chat header to end the current "

@@ -495,17 +495,23 @@ def build_pdf():
     )
     pdf.bullet(
         "The token endpoint will start a conversation for anyone who has its address. What "
-        "should protect the agent is its own sign-in (Entra ID, set in Copilot Studio), so "
-        "that nothing it can read or do is reachable before sign-in"
+        "protects the agent is its own sign-in (Entra ID, set in Copilot Studio to "
+        '"Require users to sign in"): the first thing every conversation gets is a sign-in '
+        "card, and nothing the agent can read or do is reachable before it is answered. "
+        "Only accounts in the app's own tenant can sign in"
     )
     pdf.bullet(
-        'It is set to "as needed", and the agent\'s Dataverse tool runs on the maker\'s '
-        "connection, not the user's, so nothing needs it. A script with no sign-in read, "
-        "created and deactivated tasks through the agent. Until the agent requires sign-in "
-        "and its tool uses the end user's credentials (both set in Copilot Studio), treat "
-        "everything in the environment as readable and changeable by anyone who has the "
-        "endpoint's address",
-        bold_lead="Open as of 31 December 2026: that sign-in is never asked for."
+        "The agent's Dataverse tool uses the signed-in user's credentials, not its maker's. "
+        "Through the agent a person can read and change only what they can already read "
+        "and change in Dataverse. The first time, each user connects once: the agent "
+        "replies with a link to its connection page, and answers when the connection shows "
+        "as connected"
+    )
+    pdf.bullet(
+        "Both settings were turned on and checked on 31 December 2026. Before that, "
+        'sign-in was "as needed" and the tool ran on the maker\'s connection, so a script '
+        "with no sign-in could read, create and deactivate tasks through the agent. The "
+        "same script now gets the sign-in card and no data"
     )
     pdf.bullet(
         'If Web channel security ("Require secured access") is turned on in Copilot Studio, '
@@ -517,8 +523,9 @@ def build_pdf():
         "reaching the portal"
     )
     pdf.bullet(
-        "SSO token scoped to bot's custom API -- cannot access Dataverse. The agent reaches "
-        "Dataverse through its own tool (section 8), not with this token"
+        "SSO token scoped to bot's custom API -- cannot access Dataverse. It tells the agent "
+        "who the user is; the agent then reaches Dataverse through its own tool and that "
+        "user's connection (section 8), not with this token"
     )
     pdf.bullet("User identity passed from MSAL account to bot context")
     pdf.bullet("File uploads disabled in Web Chat")
@@ -1045,7 +1052,7 @@ def build_pdf():
         "  3. Acquire SSO token (MSAL)\n"
         "  4. GET a conversation token from the agent's token endpoint (no secret)\n"
         "  5. Create Direct Line connection\n"
-        "  6. Create Web Chat store (SSO middleware)\n"
+        "  6. Create Web Chat store (answers the sign-in card)\n"
         "  7. Send startConversation event\n"
         "  8. Render Bot Framework Web Chat\n"
         "  9. Close hides the window and keeps the conversation;\n"
@@ -1057,21 +1064,46 @@ def build_pdf():
         "         |\n"
         "         v\n"
         "Microsoft Copilot Studio Agent\n"
-        "  SSO: signin/tokenExchange invoke activity\n"
+        "  SSO: sign-in card, answered with signin/tokenExchange\n"
         "  Greeting: startConversation event trigger",
         arrows=True
     )
 
     pdf.subsection_title("SSO Token Exchange Flow")
-    pdf.numbered_item(1, "App acquires Azure AD token for the bot's custom scope")
-    pdf.numbered_item(2, "Bot sends signin/tokenExchange invoke activity")
-    pdf.numbered_item(3, "Web Chat store middleware intercepts and posts token back")
-    pdf.numbered_item(4, "Bot validates token and establishes authenticated context")
-    pdf.numbered_item(5, "No manual sign-in card or popup shown to the user")
+    pdf.numbered_item(1, "App acquires an Entra ID token for the agent's custom scope")
+    pdf.numbered_item(
+        2,
+        "The agent opens the conversation with a sign-in card. The card says it will also "
+        "accept a token the user already has"
+    )
+    pdf.numbered_item(
+        3,
+        "Web Chat store middleware (src/utils/signInExchange.ts) sees the card, holds it "
+        "back, and sends the token in a signin/tokenExchange invoke activity"
+    )
+    pdf.numbered_item(4, "The agent checks the token and knows who the user is. It greets them")
+    pdf.numbered_item(
+        5,
+        "The card is never shown. If there is no token, or the agent does not take it, the "
+        "card is shown after all and the user signs in by hand"
+    )
     pdf.body_text(
-        "This is what the chat is ready to do. As the agent is set up today it never sends "
-        "the sign-in request, so the exchange has not run (see Copilot Agent Security in "
-        "section 4)."
+        "The agent requires sign-in for every conversation, so this runs each time the chat "
+        "is opened or cleared. It was first run and checked on 31 December 2026 (see Copilot "
+        "Agent Security in section 4). Microsoft's guidance is one app registration for the "
+        "agent's sign-in and another for the page that hosts the chat; this app uses one "
+        "for both, and the exchange works with it."
+    )
+
+    pdf.subsection_title("The First Question: Connecting Once", keep=30)
+    pdf.body_text(
+        "The agent's Dataverse tool runs as the signed-in user, so each user needs a "
+        "Dataverse connection for the agent. The first time a person asks something, the "
+        'agent replies "Let\'s get you connected first" with an Open connection manager '
+        "link and Retry and Cancel buttons. The link opens a Copilot Studio page that lists "
+        "Microsoft Dataverse and connects it with the account already signed in. The answer "
+        "then arrives in the chat; Retry asks again if it does not. Later conversations go "
+        "straight to the answer."
     )
 
     pdf.subsection_title("How the Agent Reads the Data", keep=45)
@@ -1099,7 +1131,9 @@ def build_pdf():
     pdf.body_text(
         'They also say what "open", "overdue" and "waiting on others" mean, to ask before '
         "changing anything, to deactivate instead of delete, and to answer in short lists "
-        "that fit the chat window."
+        "that fit the chat window. Keep { and } out of them: Copilot Studio reads braces as "
+        "a formula, and a line with two formulas in it made the agent stop answering "
+        "follow-up questions until it was taken out."
     )
     pdf.body_text(
         "Why they are needed: Dataverse has a built-in table called Task, and the app's "

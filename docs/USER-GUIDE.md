@@ -157,7 +157,7 @@ There are three ways to create a record.
 
 **From the record's page:**
 1. Go to the page (for example, tasks)
-2. Click the **New** button at the top right. On accounts and contacts it is called **Add Account** and **Add Contact**.
+2. Click the **New** button at the top right (**New Task**, **New Account**, and so on).
 3. Fill in the form and click **Save**
 
 **From anywhere, with the keyboard:** press **Ctrl+K**, type the name of a task or an idea, and choose **Create task** or **Create idea**. See Search or Create below.
@@ -292,7 +292,7 @@ Use the **sun/moon toggle** in the top bar to switch between light and dark mode
 
 ## Copilot Assistant
 
-Click the **rocket icon button** (bottom-right corner) to open the AI chat panel. The first time you open it in a visit it takes a moment longer, while the chat loads. The assistant connects via SSO -- no additional sign-in needed. Close and reopen the panel to continue the same conversation. The chat adapts to your current theme, and on a phone it fits the screen.
+Click the **rocket icon button** (bottom-right corner) to open the AI chat panel. The first time you open it in a visit it takes a moment longer, while the chat loads. The assistant connects via SSO -- no additional sign-in needed. The first time you ever ask it something it replies "Let's get you connected first": click **Open connection manager**, wait for the page to show Microsoft Dataverse as connected, and come back. The answer arrives in the chat, or click **Retry**. You are not asked again. It answers as you: it can read and change only what you can. Close and reopen the panel to continue the same conversation. The chat adapts to your current theme, and on a phone it fits the screen.
 
 **Reset conversation:** Click the **reset button** (circular arrow icon) in the chat header to end the current conversation and start a fresh one.
 

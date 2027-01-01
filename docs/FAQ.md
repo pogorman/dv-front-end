@@ -168,7 +168,7 @@ It was removed, together with the pencil icon in the lists. A record no longer h
 
 Because every field saves by itself. A text or date field saves when you press **Enter** or click somewhere else. A dropdown saves when you pick a value. The top of the panel shows **Saving...** and then **Saved**. If a save fails, the field goes back to its old value and a message names the field, so what you see is always what is stored.
 
-The forms that create a record are different. **New Task**, **Add Account**, and the other New forms still have **Save** and **Cancel**, because nothing exists to save into until you confirm.
+The forms that create a record are different. **New Task**, **New Account**, and the other New forms still have **Save** and **Cancel**, because nothing exists to save into until you confirm.
 
 ### How do I undo a change in the side panel?
 
@@ -220,11 +220,19 @@ Scroll down. Every page now leaves empty space at the bottom, so the last row an
 
 ### Do I need to sign in separately for the chat?
 
-No. You are never shown a sign-in for the chat. The app is ready to pass your sign-in to the Copilot Studio agent without a prompt (single sign-on), but as the agent is set up today it does not ask for it.
+No. The Copilot Studio agent requires a sign-in for every conversation, and the app answers it for you with the sign-in you already have (single sign-on), so you are not shown anything. If that ever fails you see a sign-in card in the chat with a Login button instead.
 
 ### Can the chat access my Dataverse data?
 
-Yes. The agent reads your tasks, ideas, projects, meetings, impacts, accounts and contacts from Dataverse, and can add or change them when you ask. It asks before it changes anything, and it deactivates a record instead of deleting it. It does this through its own Dataverse tool in Copilot Studio, using the connection of the person who built the agent, not your sign-in.
+Yes. The agent reads your tasks, ideas, projects, meetings, impacts, accounts and contacts from Dataverse, and can add or change them when you ask. It asks before it changes anything, and it deactivates a record instead of deleting it. It does this through its own Dataverse tool in Copilot Studio, as you: it can read and change only what you can already read and change in Dataverse.
+
+### The chat says "Let's get you connected first". What do I do?
+
+That is the agent asking for your own Dataverse connection, once. Click **Open connection manager**. A Copilot Studio page opens and shows Microsoft Dataverse as connected, using the account you are signed in with. Go back to My Work: the answer arrives in the chat, or click **Retry**. You are not asked again.
+
+### The chat says "I'm not sure how to help with that". Why?
+
+The agent only answers about your records: tasks, ideas, projects, meetings, impacts, accounts and contacts. Ask it something else and that is the reply.
 
 ### The chat said I have no tasks, but I do. Why?
 
@@ -236,7 +244,7 @@ Click the **reset button** (circular arrow icon) in the chat header, next to the
 
 ### Is there a secret or key for the chat in the app?
 
-No. The app used to carry a Direct Line secret in its JavaScript, where anyone could read it. It was removed in December 2026. The chat now asks the Copilot Studio agent's own token endpoint for a short-lived token for one conversation, and that needs no secret. What the agent will do for a caller is meant to be decided by the agent's own sign-in, which is set in Copilot Studio. As of 31 December 2026 the agent does not yet ask for it, so that setting needs turning on.
+No. The app used to carry a Direct Line secret in its JavaScript, where anyone could read it. It was removed in December 2026. The chat now asks the Copilot Studio agent's own token endpoint for a short-lived token for one conversation, and that needs no secret. What the agent will do for a caller is decided by the agent's own sign-in, set in Copilot Studio: since 31 December 2026 it requires sign-in for every conversation, and someone who has not signed in gets a sign-in card and nothing else.
 
 ### What if the chat isn't responding?
 
