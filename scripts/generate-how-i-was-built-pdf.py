@@ -967,7 +967,7 @@ def build_pdf():
                 "Vitest and Testing Library run the tests. The first ones covered the "
                 "helpers that already existed (dates, the parking lot, status and priority "
                 "names). Every later round wrote its test first and watched it fail. There "
-                "were 94 tests at the end of this phase, 123 after Phase 19, and 595 after Phase 20.",
+                "were 94 tests at the end of this phase, 123 after Phase 19, and 608 after Phase 20.",
                 "npm run deploy:portal replaced the list of copy commands. It tests, "
                 "builds, checks that the build is fit to be served from /work, and only "
                 "then touches the portal repo.",
@@ -1218,7 +1218,8 @@ def build_pdf():
         [
             ("Prompt pattern:", (
                 "\"start on the tests.\" Then: \"fix the impacts date and the notes findings.\" "
-                "Then: \"fix the spaces-only name and the empty attachment.\""
+                "Then: \"fix the spaces-only name and the empty attachment.\" "
+                "Then: \"trim the names before saving.\""
             )),
             ("What was added:", (
                 "453 tests in eight files, which took the total from 123 to 576. One file "
@@ -1297,7 +1298,15 @@ def build_pdf():
                 "content now says so; before, clicking it did nothing. Seven more tests made "
                 "595. Deployed, and the two forms checked on the live site. That check showed "
                 "something else: a name is saved as it was typed, so spaces in front of it "
-                "are saved too. Left alone."
+                "are saved too. Left alone at first."
+            )),
+            ("And that one, the same day.", (
+                "The eight New forms and the five Add forms in the account panel now leave "
+                "out the spaces typed before or after a name (first and last name for a "
+                "contact). The board's Add task, the command bar and the side panel already "
+                "did. Thirteen more tests, one for each form, made 608. Deployed, and "
+                "checked on the live site: an account and a task typed with three spaces on "
+                "each side went into Dataverse without them."
             )),
         ],
     )
