@@ -370,7 +370,7 @@ export const Contacts: React.FC = () => {
         </div>
         <Dialog open={dialogOpen} onOpenChange={(_, d) => setDialogOpen(d.open)}>
           <Button appearance="primary" icon={<Add24Regular />} onClick={openNew}>
-            Add Contact
+            New Contact
           </Button>
           <DialogSurface>
             <DialogBody>
@@ -482,7 +482,7 @@ export const Contacts: React.FC = () => {
           <Subtitle1>{contacts.length === 0 ? "No contacts yet" : "No contacts match"}</Subtitle1>
           <Caption1 style={{ marginTop: 8 }}>
             {contacts.length === 0
-              ? "Add one with Add Contact, or press Ctrl+K from anywhere."
+              ? "Add one with New Contact, or press Ctrl+K from anywhere."
               : "Try a different search."}
           </Caption1>
         </div>

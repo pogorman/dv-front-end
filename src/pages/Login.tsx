@@ -17,7 +17,7 @@ const useStyles = makeStyles({
     alignItems: "center",
     justifyContent: "center",
     minHeight: "100vh",
-    backgroundColor: "#0a0c10",
+    backgroundColor: tokens.colorNeutralBackground2,
   },
   card: {
     ...shorthands.padding("48px"),
@@ -25,8 +25,8 @@ const useStyles = makeStyles({
     maxWidth: "420px",
     width: "100%",
     textAlign: "center",
-    border: `1px solid #252a36`,
-    boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
+    boxShadow: tokens.shadow16,
   },
   brandIcon: {
     width: "64px",

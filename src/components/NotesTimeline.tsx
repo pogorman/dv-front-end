@@ -22,6 +22,7 @@ import {
   getAnnotationWithBody,
 } from "../services/dataverseService";
 import { formatDate } from "../utils/formatDate";
+import { safeNoteHtml } from "../utils/safeNoteHtml";
 import { useNotification } from "../context/NotificationContext";
 
 const useStyles = makeStyles({
@@ -272,7 +273,7 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
               </div>
               <div
                 className={styles.noteBody}
-                dangerouslySetInnerHTML={{ __html: note.notetext }}
+                dangerouslySetInnerHTML={{ __html: safeNoteHtml(note.notetext) }}
               />
               {note.isdocument && note.filename && (
                 <div

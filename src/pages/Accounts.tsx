@@ -298,7 +298,7 @@ export const Accounts: React.FC = () => {
         </div>
         <Dialog open={dialogOpen} onOpenChange={(_, d) => setDialogOpen(d.open)}>
           <Button appearance="primary" icon={<Add24Regular />} onClick={openNew}>
-            Add Account
+            New Account
           </Button>
           <DialogSurface>
             <DialogBody>
@@ -370,7 +370,7 @@ export const Accounts: React.FC = () => {
           <Subtitle1>{accounts.length === 0 ? "No accounts yet" : "No accounts match"}</Subtitle1>
           <Caption1 style={{ marginTop: 8 }}>
             {accounts.length === 0
-              ? "Add one with Add Account, or press Ctrl+K from anywhere."
+              ? "Add one with New Account, or press Ctrl+K from anywhere."
               : "Try a different search."}
           </Caption1>
         </div>
