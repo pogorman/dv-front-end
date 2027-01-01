@@ -336,6 +336,12 @@ def build_pdf():
         "collapse it, and the menu icon to open it again. The current page is highlighted "
         "in blue."
     )
+    pdf.body_text(
+        "the sidebar starts closed, showing only its icons. Tap the menu icon to open it "
+        "over the page. It closes by itself when you choose a page, and also when you tap "
+        "outside it.",
+        bold_lead="On a phone"
+    )
     pdf.styled_table(
         ["Section", "Pages", "Icon"],
         [
@@ -343,7 +349,7 @@ def build_pdf():
             ["activity", "tasks, personal, ideas, meetings", "CheckboxChecked, Sparkle, LightbulbFilament, PeopleTeam"],
             ["core", "accounts, contacts, projects", "Building, Person, Briefcase"],
             ["capture", "impacts", "Flash"],
-            ["(Bottom)", "about this site", "Info"],
+            ["(Bottom)", "deactivated, about this site", "Archive, Info"],
         ],
         [20, 56, 99],
     )
@@ -549,8 +555,9 @@ def build_pdf():
     pdf.subsection_title("Deactivated Tasks")
     pdf.body_text(
         "Switch on Show deactivated to see the tasks you have deactivated, in the same six "
-        "columns. They are there to look at: you cannot drag them, change them, or add "
-        "tasks while the switch is on. Switch it off to go back to your active tasks."
+        "columns. You cannot drag them, change them, or add tasks while the switch is on, "
+        "but each card has a Restore button that brings the task back. Switch it off to go "
+        "back to your active tasks."
     )
 
     # ====================================================================
@@ -643,10 +650,31 @@ def build_pdf():
         "A dialog asks you to confirm. If the record was in the parking lot, it is removed "
         "from there as well."
     )
+
+    pdf.subsection_title("Bringing a Record Back")
+    pdf.bullet(
+        "-- the message that confirms the deactivation has an Undo link. It stays for eight "
+        "seconds, and longer while your pointer is on it",
+        bold_lead="Straight away"
+    )
+    pdf.bullet(
+        "-- open deactivated at the bottom of the sidebar. Every deactivated record is "
+        "listed there by kind. Click Restore on its row",
+        bold_lead="Later"
+    )
+    pdf.bullet(
+        "-- click the record's name on that page. It opens with a notice saying it is "
+        "deactivated and can't be changed, and a Restore button",
+        bold_lead="After a look"
+    )
+    pdf.body_text("A restored record goes back to its lists exactly as it was.")
+
+    pdf.subsection_title("If a List Won't Load")
     pdf.body_text(
-        "A deactivated record opens with a notice saying it can't be changed. Deactivated "
-        "tasks can be seen on My Board with Show deactivated. There is no button in My Work "
-        "to bring a record back; that is done in Dataverse."
+        "If My Work can't reach your data, the page says so (for example The tasks couldn't "
+        "be loaded) and offers Try again. It does not show an empty list. If the rows were "
+        "already on the page, they stay, with a note above them that they couldn't be "
+        "refreshed."
     )
 
     # ====================================================================
@@ -809,13 +837,14 @@ def build_pdf():
 
     pdf.body_text(
         "Click the rocket icon button (bottom-right corner) to open the AI chat panel. The "
-        "assistant connects via SSO -- no additional sign-in needed. Close and reopen the "
-        "panel to continue the same conversation. The chat adapts to your current theme."
+        "first time you open it in a visit it takes a moment longer, while the chat loads. "
+        "The assistant connects via SSO -- no additional sign-in needed. Close and reopen "
+        "the panel to continue the same conversation. The chat adapts to your current "
+        "theme, and on a phone it fits the screen."
     )
     pdf.body_text(
-        "Click the reset button (circular arrow icon) in the chat header to clear the "
-        "current conversation and start fresh. This tears down the Direct Line connection "
-        "and establishes a new one.",
+        "Click the reset button (circular arrow icon) in the chat header to end the current "
+        "conversation and start a fresh one.",
         bold_lead="Reset conversation:"
     )
     pdf.body_text(
@@ -836,6 +865,15 @@ def build_pdf():
     pdf.bullet(
         "Ctrl+K (Cmd+K on a Mac) opens Search or create from any page.",
         bold_lead="Keyboard shortcut:"
+    )
+    pdf.bullet(
+        "Press Tab when a page opens and choose Skip to content to go straight past the "
+        "sidebar.",
+        bold_lead="Keyboard only:"
+    )
+    pdf.bullet(
+        "Click Undo on the message, or use the deactivated page later.",
+        bold_lead="Undo a deactivation:"
     )
     pdf.bullet(
         "All entity pages support ?new=true in the URL to auto-open the create dialog.",

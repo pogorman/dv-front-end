@@ -293,7 +293,7 @@ Don't deploy to the old `dv-front-end` Static Web App. It is parked for rollback
 
 1. Define the TypeScript interface in `src/types/index.ts`
 2. Add CRUD functions in `src/services/dataverseService.ts`: a list read that takes `statecode` and uses `listRequest`, a read for one record by id, and `activateXxx` beside `deactivateXxx`
-3. Add the record type to `RecordType` in `src/context/RecordPanelContext.tsx`, and describe it in `src/data/records.ts`. That gives it its shared lists, a place on the Deactivated page, and Restore
+3. Add the record type to `RecordType` in `src/context/RecordPanelContext.tsx`, and describe it in `src/data/records.ts`. That gives it its shared lists and Restore. Then add its deactivated list to the `lists` object in `src/pages/Deactivated.tsx`, so it shows on the Deactivated page
 4. Create the page component in `src/pages/` (list, tiles, search, and the New dialog). Get the rows with `useList(lists.<name>)`
 5. Create the side panel in `src/panels/`, using `useRecord(type, id)`, and add it to the `panels` map in `src/panels/RecordPanelHost.tsx`
 6. Add the route in `App.tsx`

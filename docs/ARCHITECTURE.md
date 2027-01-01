@@ -349,6 +349,8 @@ Every record opens in the same place: a drawer on the right, over whatever page 
 
 Opening a record from inside another panel (a contact from an account, for example) pushes it on the stack and shows a Back button. A deactivated record (`statecode` 1) opens read-only with a warning, a Restore button, and no Park or Deactivate button.
 
+There is no view mode and edit mode, and no Save button. Creating a record is the exception: each page keeps a "New" dialog with Save and Cancel.
+
 ### Shared Lists
 
 Before December 2026 every page loaded its own list each time it was opened, behind a spinner, and the command bar loaded all seven again. Now there is one copy of each list for the whole app (`data/listCache.ts`).
@@ -377,8 +379,6 @@ A record is never deleted (notes are the exception). Deactivating sets `statecod
 At 720px wide and under, the sidebar starts closed. Opening it lays it over the page, with a dimmed backdrop, instead of squeezing the page. It closes when a page is chosen, the backdrop is tapped, or Escape is pressed. The chat window is never larger than the screen.
 
 "Skip to content" is the first Tab stop on every page. The current page is marked for screen readers, and the sidebar's open and close button has a name.
-
-There is no view mode and edit mode, and no Save button. Creating a record is the exception: each page keeps a "New" dialog with Save and Cancel.
 
 ### Command Bar
 
@@ -532,6 +532,8 @@ Bot Framework Web Chat is about two thirds of the app's code. It is in its own f
 |---|--------|-------|
 | Downloaded when the app opens | 5.1 MB (1.29 MB compressed) | 1.6 MB (0.43 MB compressed) |
 | Downloaded when the chat is first opened | nothing more | 3.5 MB (0.87 MB compressed) |
+
+If the chat file can't be fetched, the failure stays inside the chat window: it says the assistant couldn't be loaded and offers to reload the page, and the rest of the app carries on. This happens when a new version is published while a page is open, because the file that page asks for is no longer on the server. An error boundary (`ChatGuard` in `CopilotChat.tsx`) handles it. Without one, the failed fetch would blank the whole app.
 
 ### Keeping the Connection Steady
 

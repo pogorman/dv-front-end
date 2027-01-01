@@ -3,7 +3,7 @@ import { makeStyles, tokens, shorthands, Button, Text, Spinner } from "@fluentui
 import { Dismiss24Regular, ArrowReset24Regular } from "@fluentui/react-icons";
 
 // The rocket button and the chat window's frame. The chat itself (Bot Framework Web Chat)
-// is about half of the app's code, so it is only downloaded when the rocket is first used.
+// is about two thirds of the app's code, so it is only downloaded when the rocket is first used.
 const loadChat = () => import("./CopilotChatBody");
 const CopilotChatBody = lazy(loadChat);
 

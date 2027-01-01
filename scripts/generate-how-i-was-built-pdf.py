@@ -340,7 +340,10 @@ def build_pdf():
     )
     pdf.body_text(
         "In December 2026 a newer Claude model reviewed the finished app, fixed a set of "
-        "bugs, and redesigned how it looks and works. That round is Phase 16."
+        "bugs, and redesigned how it looks and works. That round is Phase 16. Phase 17 "
+        "finished the review's remaining suggestions: a new build tool and tests, lists "
+        "that load once, a way to restore deactivated records, a sidebar that fits a "
+        "phone, and a chat with no secret in it."
     )
 
     # ====================================================================
@@ -495,7 +498,7 @@ def build_pdf():
                 "Rocket icon as the chat trigger (matches the favicon)",
                 "SSO token exchange so users never see a sign-in card",
                 "Direct Line secret in .env (build-time), exchanged for conversation token "
-                "at runtime",
+                "at runtime. Phase 17 removed the secret",
             ]),
         ],
     )
@@ -833,7 +836,7 @@ def build_pdf():
                 "the bug fixes and the first five suggestions. The bug fixes went out "
                 "first, on their own. The five suggestions were then built together as one "
                 "redesign: Home, the board, the side panel, the look, and the Ctrl+K bar. "
-                "Suggestions 6 to 9 were left for a later round."
+                "Suggestions 6 to 9 were left for a later round, which is Phase 17."
             )),
             ("The nine suggestions:", [
                 "(1) Open on what's next, not charts. Lead with overdue, due this week, top "
@@ -934,6 +937,126 @@ def build_pdf():
         ],
     )
 
+    pdf.phase_box(
+        17, "The Last Four Suggestions",
+        "On 31 December 2026, in a fresh session, the four suggestions left over from the "
+        "review were built:",
+        [
+            ("Prompt pattern:", (
+                '"lets continue now that i\'ve cleared." Claude had no memory of the earlier '
+                "session, so it read the project notes, found the four suggestions listed "
+                'under "Not done yet", and asked which to pick up. The answer: "start '
+                'working on all of them".'
+            )),
+            ("Result:", (
+                "Four rounds, each committed on its own, in an order chosen so that each "
+                "made the next one easier: the foundation first, so everything after it "
+                "could be written test-first; then data; then small screens and the "
+                "keyboard; then the chat; then a one-command deploy."
+            )),
+            ("(9) Foundation:", [
+                "Create React App was replaced with Vite. index.html moved to the top of "
+                'the repo, "homepage": "/work" became base: "/work/" in vite.config.ts, and '
+                "process.env.PUBLIC_URL became import.meta.env.BASE_URL. The dev server is "
+                "pinned to port 3000, the only address sign-in is registered for, and stops "
+                "if the port is taken instead of quietly moving.",
+                "Vitest and Testing Library run the tests. The first ones covered the "
+                "helpers that already existed (dates, the parking lot, status and priority "
+                "names). Every later round wrote its test first and watched it fail. There "
+                "are 94 tests.",
+                "npm run deploy:portal replaced the list of copy commands. It tests, "
+                "builds, checks that the build is fit to be served from /work, and only "
+                "then touches the portal repo.",
+            ]),
+            ("(7) Data:", [
+                "Each list is loaded once and shared by every page, the side panels, the "
+                "dropdowns, and the Ctrl+K bar. Coming back to a page shows it at once; a "
+                "list older than 30 seconds is refreshed behind what is showing.",
+                "The 100-record cap is gone. Lists are read 500 rows at a time until there "
+                "are no more.",
+                'A failed load says "couldn\'t be loaded" with Try again. It used to look '
+                "like an empty list.",
+                "A deactivated record can be restored: Undo on the message, Restore at the "
+                "top of its panel, or the new Deactivated page.",
+            ]),
+            ("(8) Keyboard and small screens:", [
+                "Under 720px the sidebar starts closed and opens over the page, then gets "
+                "out of the way when a page is chosen.",
+                '"Skip to content" is the first Tab stop, the current page is marked for '
+                "screen readers, and the sidebar's button has a name.",
+            ]),
+            ("(6) Chat:", [
+                "The Direct Line secret is gone from the app. The chat asks the agent's own "
+                "token endpoint in Copilot Studio for a conversation token.",
+                "The chat code is in its own file, fetched when the rocket is first "
+                "clicked. The first download went from 5.1 MB to 1.6 MB (1.29 MB to 0.43 MB "
+                "compressed).",
+                "The chat window fits a phone, keeps its conversation when closed, and "
+                "connects in development as well as in a production build.",
+            ]),
+            ("Key decisions:", [
+                "A small list cache of its own, not a data-fetching library. It is about "
+                "150 lines, adds no dependency, and its whole behavior fits in one table in "
+                "the architecture doc.",
+                "Restore is offered where the need shows up: on the message straight after "
+                "a slip, on the record itself, and on a page for the ones found later.",
+                "The token endpoint, not a server to hide the secret. The plan going in was "
+                "a small server function that would hold the secret and hand out tokens. "
+                "Before building it, Claude looked at how the agent was actually set up, "
+                "and found that its token endpoint already answered without any secret. The "
+                "secret in the bundle had been guarding a door that was open next to it. A "
+                "server would have added a function, a key to store, and a deployment, and "
+                "protected nothing more. Using the token endpoint removed the secret "
+                "altogether. What protects the agent is its sign-in, which is set in "
+                "Copilot Studio.",
+                "The deploy script stops after the copy unless it is told to push. "
+                "Publishing stays a decision.",
+            ]),
+            ("Found in the browser, after the tests passed:", [
+                'In development the chat hung on "Taking longer than usual to connect". '
+                "React mounts every new component twice in development. The first fix, "
+                "ignoring Web Chat's request to end the connection, was not enough. Reading "
+                "Web Chat's source showed the real cause: on the first unmount it stops "
+                'listening, which abandons the "start conversation" call and leaves the '
+                'connection stuck at "connecting". The fix (steadyConnection) opens the '
+                "real connection once and keeps it open however often Web Chat comes and "
+                "goes.",
+                'The "Skip to content" link pointed at #main-content. This app\'s router '
+                "owns the # part of the address, so following the link would have changed "
+                "the page. It now moves focus itself.",
+                "The avatar was cut off in the closed sidebar.",
+                "The last check before publishing turned the whole app into a blank page. "
+                "The browser tab still held an older copy of the app, and when the rocket "
+                "was clicked, the chat file that copy asked for was no longer on the server. "
+                "That is what happens to anyone who has My Work open while a new version is "
+                "published. A failed download of the chat now stays inside the chat window, "
+                "which says the assistant couldn't be loaded and offers to reload the page.",
+                'A scripted change to seven pages wrote "if the load failed, show the '
+                'failure message". That would have hidden rows that were already on screen '
+                'whenever a refresh failed. It became "if the load failed and there is '
+                'nothing to show".',
+            ]),
+            ("Checked in the running app, against live Dataverse:", (
+                "moving between five pages made no requests and showed no spinner; "
+                "deactivate, Undo, the Deactivated page, and Restore from the panel; a "
+                "simulated outage with an empty list and with rows already showing; the "
+                "shell and the chat at phone width; the skip link by keyboard; and a real "
+                "question to the agent, answered with no sign-in card and no call to the "
+                'old secret exchange. Test records were named "ZZ TEST" and deleted '
+                "afterwards."
+            )),
+            ("Not checked live:", (
+                "reading past the first 500 rows. The environment does not hold that many "
+                "records, so paging is covered by tests only."
+            )),
+            ("Left for the owner:", (
+                "regenerate the agent's Direct Line secrets in Copilot Studio, since the "
+                "old one was public, and decide whether the agent should require sign-in "
+                "for every conversation."
+            )),
+        ],
+    )
+
     # ====================================================================
     # DESIGN PRINCIPLES
     # ====================================================================
@@ -948,9 +1071,10 @@ def build_pdf():
     )
     pdf.numbered_item(
         2,
-        "-- All records set statecode: 1 instead of being deleted. Fetch queries filter by "
-        "statecode eq 0. Annotations are the exception (actual deletion).",
-        bold_lead="Deactivate, don't delete"
+        "-- All records set statecode: 1 instead of being deleted, and can be restored in "
+        "the app. Fetch queries filter by statecode eq 0. Annotations are the exception "
+        "(actual deletion).",
+        bold_lead="Deactivate, don't delete, and offer a way back"
     )
     pdf.numbered_item(
         3,
@@ -982,11 +1106,22 @@ def build_pdf():
         "date, and the name is always shown with it.",
         bold_lead="Color means something"
     )
+    pdf.numbered_item(
+        8,
+        "-- A list is fetched once and shared. A page never makes you wait for something "
+        "the app already has, and a failed load never looks like an empty list.",
+        bold_lead="Load once, show at once"
+    )
+    pdf.numbered_item(
+        9,
+        "-- Anything compiled into the app can be read by anyone who can open it.",
+        bold_lead="No secrets in the browser"
+    )
 
     # ====================================================================
     # TOOLS USED
     # ====================================================================
-    pdf.section_title("Tools Used", keep=100)
+    pdf.section_title("Tools Used", keep=112)
 
     pdf.styled_table(
         ["Tool", "Role"],
@@ -995,6 +1130,8 @@ def build_pdf():
             ["VS Code", "Editor (via Claude Code CLI)"],
             ["npm", "Package management"],
             ["React 19", "UI framework"],
+            ["Vite", "Build tool and dev server (Create React App until Phase 17)"],
+            ["Vitest + Testing Library", "Tests"],
             ["TypeScript", "Type safety"],
             ["Fluent UI v9", "Component library"],
             ["MSAL.js", "Azure AD authentication"],
@@ -1043,8 +1180,9 @@ def build_pdf():
     pdf.numbered_item(
         5,
         "The secret is in the JavaScript bundle. Exchanging it immediately for a "
-        "conversation token limits the exposure, but it's not truly secret. Acceptable for "
-        "an internal tool.",
+        "conversation token limits the exposure, but it's not truly secret. This was first "
+        "written off as acceptable for an internal tool. It was not: the app is served from "
+        "a public address, so the secret was public. Phase 17 removed it.",
         bold_lead="Direct Line secrets in SPAs are inherently visible."
     )
     pdf.numbered_item(
@@ -1129,6 +1267,37 @@ def build_pdf():
         "records that were deleted afterwards. Both kinds of check are needed, because they "
         "catch different things.",
         bold_lead="Passing tests are not a look at the app."
+    )
+    pdf.numbered_item(
+        15,
+        "The plan for the chat secret was a server function to hide it. Two read-only "
+        "checks of the agent showed that its token endpoint handed out tokens with no "
+        "secret at all. The right fix was to delete the secret, not to build a vault for "
+        "it.",
+        bold_lead="Look at what you are about to protect before building the protection."
+    )
+    pdf.numbered_item(
+        16,
+        "Each page used to keep its own copy of its list and reload it on every visit. "
+        "Seven pages, seven panels, the dropdowns, and the search bar were all loading the "
+        "same seven lists. One shared copy of each made every page instant, removed a "
+        "loader from every page, and gave search its results for free.",
+        bold_lead="Cache at the list, not on the page."
+    )
+    pdf.numbered_item(
+        17,
+        "Web Chat ends the connection it is given whenever it unmounts. That is invisible "
+        "in production and fatal in development, where React mounts components twice. "
+        "Reading the library's source found the cause in minutes, after guessing had "
+        "produced a fix that did not work.",
+        bold_lead="A library may assume it owns what you hand it."
+    )
+    pdf.numbered_item(
+        18,
+        "Replacing Create React App before anything else meant the other three rounds "
+        "could each start with a failing test. The same work in the other order would have "
+        "been checked by hand.",
+        bold_lead="Move the build tool first."
     )
 
     # ====================================================================

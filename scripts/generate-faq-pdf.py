@@ -301,23 +301,42 @@ def build_pdf():
         "To deactivate a record, click the box icon at the end of its row in list view, or "
         "open the record and click Deactivate at the top of the side panel. On my board, "
         "click ... on a task card and choose Deactivate. A dialog asks you to confirm each "
-        "time."
+        "time. The message that follows has an Undo link, for eight seconds."
     )
 
     pdf.question("Can I see or restore a deactivated record?")
     pdf.answer(
-        "You can see deactivated tasks: switch on Show deactivated on my board. They are "
-        "shown for reference and can't be changed. A deactivated record of any kind opens "
-        "with a notice that says it can't be changed. My Work has no button to bring a "
-        "record back; reactivate it in Dataverse."
+        "Yes. Open deactivated at the bottom of the sidebar. It lists every deactivated "
+        "record, grouped by kind, each with a Restore button. Click a name to look at the "
+        "record first: it opens read-only, with Restore at the top of the side panel."
+    )
+    pdf.answer(
+        "There are two other ways back. Straight after deactivating, click Undo on the "
+        "message. On my board, switch on Show deactivated and click Restore on a task card."
     )
 
     pdf.question("Is there a limit to how many records I can see?")
     pdf.answer(
-        "Queries are capped at 100 records ($top=100). Pagination is not currently "
-        "implemented. If you have more than 100 records of a given type, only the first 100 "
-        "will appear. The same cap applies to Home, my board, and the Search or create box, "
-        "because they read the same lists."
+        "No. Lists used to stop at 100 records. Now every record is read, 500 at a time, "
+        "however many there are. That goes for the record pages, Home, my board, and the "
+        "Search or create box, because they all read the same lists."
+    )
+
+    pdf.question("Why do pages open instantly the second time?")
+    pdf.answer(
+        "Each list is loaded once and kept while the app is open. When you come back to a "
+        "page, the rows are shown at once, and if they are more than 30 seconds old they "
+        "are refreshed quietly behind what you are looking at. Creating, changing, "
+        "deactivating, or restoring a record refreshes the lists it appears in straight "
+        "away."
+    )
+
+    pdf.question("What does \"couldn't be loaded\" mean?")
+    pdf.answer(
+        "The app could not reach Dataverse. It used to show an empty list when that "
+        "happened, which looked as if your records were gone. Now it says The tasks "
+        "couldn't be loaded and offers Try again. If rows were already on the page, they "
+        "stay, under a note that they couldn't be refreshed."
     )
 
     pdf.question("Why did dates show one day early, and why were finished tasks marked overdue?")
@@ -589,7 +608,18 @@ def build_pdf():
     pdf.section_title("Copilot Chat")
 
     pdf.question("How do I open the AI chat?")
-    pdf.answer("Click the rocket icon button in the bottom-right corner of any page.")
+    pdf.answer(
+        "Click the rocket icon button in the bottom-right corner of any page. The first "
+        "time, the chat takes a moment longer to open: its code is only downloaded when you "
+        "ask for it, which makes the rest of the app open faster."
+    )
+
+    pdf.question("If I close the chat, do I lose the conversation?")
+    pdf.answer(
+        "No. Closing the chat window hides it. Click the rocket again and the conversation "
+        "is where you left it. It ends when you click the reset button, or reload or close "
+        "the page."
+    )
 
     pdf.question("The chat button is covering the last row. What do I do?")
     pdf.answer(
@@ -613,15 +643,24 @@ def build_pdf():
     pdf.question("How do I reset the chat conversation?")
     pdf.answer(
         "Click the reset button (circular arrow icon) in the chat header, next to the close "
-        "button. This tears down the current Direct Line connection and starts a fresh "
-        "conversation with a new greeting from the bot."
+        "button. This ends the current conversation and starts a fresh one with a new "
+        "greeting from the bot."
+    )
+
+    pdf.question("Is there a secret or key for the chat in the app?")
+    pdf.answer(
+        "No. The app used to carry a Direct Line secret in its JavaScript, where anyone "
+        "could read it. It was removed in December 2026. The chat now asks the Copilot "
+        "Studio agent's own token endpoint for a short-lived token for one conversation, "
+        "and that needs no secret. What the agent will do for you is decided by your "
+        "sign-in."
     )
 
     pdf.question("What if the chat isn't responding?")
     pdf.answer(
-        "The Direct Line connection may have timed out. Close the chat panel and reopen it, "
-        "or click the reset button to establish a new connection. If the issue persists, "
-        "the Copilot Studio agent may be experiencing issues."
+        "The connection may have timed out. Click the reset button to start a new "
+        "conversation. If the issue persists, the Copilot Studio agent may be experiencing "
+        "issues."
     )
 
     # ====================================================================
@@ -665,16 +704,32 @@ def build_pdf():
     pdf.question("How do I run My Work locally?", keep=34)
     pdf.code_block(
         "npm install\n"
-        'echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=your-secret" > .env\n'
         "npm start\n"
         "# App runs at http://localhost:3000/work/"
+    )
+    pdf.answer(
+        "No .env file is needed. The port is fixed at 3000, because sign-in is only "
+        "registered for that address; if something else is using the port, npm start stops "
+        "and says so."
+    )
+
+    pdf.question("How do I run the tests?", keep=26)
+    pdf.code_block(
+        "npm test              # once\n"
+        "npm run test:watch    # again on every change"
+    )
+    pdf.answer(
+        "Tests use Vitest and Testing Library, and sit beside the code they test as "
+        "*.test.ts or *.test.tsx."
     )
 
     pdf.question("How do I deploy?")
     pdf.answer(
-        "Build this repo, copy the build into the sibling og-portal repo at public/work/, "
-        "and push og-portal to main. GitHub Actions there publishes the site. The exact "
-        "commands are in ARCHITECTURE.md."
+        "Run npm run deploy:portal -- --push. It runs the tests, builds, checks that the "
+        "build is fit to be served from /work, copies it into the sibling og-portal repo at "
+        "public/work/, and commits and pushes that repo. GitHub Actions there publishes the "
+        "site. Leave off -- --push to stop after the copy and look first. The steps are "
+        "described in ARCHITECTURE.md."
     )
     pdf.answer(
         "Don't deploy to the old dv-front-end Static Web App. It is parked for rollback and "
@@ -685,24 +740,32 @@ def build_pdf():
     pdf.numbered_item(1, "Define the TypeScript interface in src/types/index.ts")
     pdf.numbered_item(
         2,
-        "Add CRUD functions in src/services/dataverseService.ts, including a read for one "
-        "record by id"
+        "Add CRUD functions in src/services/dataverseService.ts: a list read that takes "
+        "statecode and uses listRequest, a read for one record by id, and activateXxx "
+        "beside deactivateXxx"
     )
     pdf.numbered_item(
         3,
-        "Create the page component in src/pages/ (list, tiles, search, and the New dialog)"
+        "Add the record type to RecordType in src/context/RecordPanelContext.tsx, and "
+        "describe it in src/data/records.ts. That gives it its shared lists and Restore. "
+        "Then add its deactivated list to the lists object in src/pages/Deactivated.tsx, "
+        "so it shows on the Deactivated page"
     )
     pdf.numbered_item(
         4,
-        "Create the side panel in src/panels/, add the record type to RecordType in "
-        "src/context/RecordPanelContext.tsx, and add the panel to the panels map in "
-        "src/panels/RecordPanelHost.tsx"
+        "Create the page component in src/pages/ (list, tiles, search, and the New dialog). "
+        "Get the rows with useList(lists.<name>)"
     )
-    pdf.numbered_item(5, "Add the route in App.tsx")
-    pdf.numbered_item(6, "Add the nav item in AppShell.tsx")
-    pdf.numbered_item(7, "Update the pageTitles record in AppShell.tsx")
     pdf.numbered_item(
-        8,
+        5,
+        "Create the side panel in src/panels/, using useRecord(type, id), and add it to the "
+        "panels map in src/panels/RecordPanelHost.tsx"
+    )
+    pdf.numbered_item(6, "Add the route in App.tsx")
+    pdf.numbered_item(7, "Add the nav item in AppShell.tsx")
+    pdf.numbered_item(8, "Update the pageTitles record in AppShell.tsx")
+    pdf.numbered_item(
+        9,
         "Add the record type to src/components/CommandBar.tsx so it can be found and "
         "created with Ctrl+K"
     )
@@ -730,14 +793,14 @@ def build_pdf():
         "-- requires an active internet connection for all operations",
         bold_lead="No offline support"
     )
-    pdf.bullet("-- no pagination for large datasets", bold_lead="100-record cap")
     pdf.bullet(
         "-- cleared on tab close; re-auth required in new tabs",
         bold_lead="Session storage tokens"
     )
     pdf.bullet(
-        "-- compiled into JavaScript at build time; exchanged for a conversation token before use",
-        bold_lead="Direct Line secret in bundle"
+        "-- it starts a conversation for anyone who has its address, so the agent relies on "
+        "its own sign-in, set in Copilot Studio, to protect what it can read and do",
+        bold_lead="The chat's token endpoint is open"
     )
     pdf.bullet(
         "-- parking lot, view preferences, and the task type filters on Home and my board "
@@ -745,21 +808,19 @@ def build_pdf():
         bold_lead="localStorage features"
     )
     pdf.bullet(
-        "-- a deactivated record can only be reactivated in Dataverse",
-        bold_lead="No restore in the app"
-    )
-    pdf.bullet(
         "-- a field in the side panel saves as soon as you leave it; Esc only undoes what "
         "you are still typing",
         bold_lead="No undo history"
     )
     pdf.bullet(
-        "-- the Search or create box looks through the same capped lists as the pages",
-        bold_lead="Search reads the first 100 of each kind"
+        "-- every record of a kind is loaded into the browser (500 at a time). That is "
+        "quick for hundreds or a few thousand records; tens of thousands would need "
+        "server-side search and paging",
+        bold_lead="Very large lists are read in full"
     )
     pdf.bullet(
-        "-- the sidebar does not close by itself on a phone; close it with the arrow at its "
-        "top and the pages fit",
+        "-- the pages fit a phone, but the six board columns and the wide list views scroll "
+        "sideways there",
         bold_lead="Small screens"
     )
     pdf.bullet(

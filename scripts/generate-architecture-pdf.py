@@ -361,8 +361,9 @@ def build_pdf():
         "|  |  +------+------+  +------+------+  +-------+--------+  |  |\n"
         "|  |         |                |                 |           |  |\n"
         "|  |         |         +------v------+  +-------v--------+  |  |\n"
-        "|  |         |         |  dataverse  |  |  Direct Line   |  |  |\n"
-        "|  |         |         | Service.ts  |  |  + SSO token   |  |  |\n"
+        "|  |         |         | shared lists|  |  Direct Line   |  |  |\n"
+        "|  |         |         | + dataverse |  |  + SSO token   |  |  |\n"
+        "|  |         |         | Service.ts  |  |  (on demand)   |  |  |\n"
         "|  |         |         +------+------+  +-------+--------+  |  |\n"
         "|  +---------+----------------+-----------------+-----------+  |\n"
         "|            |                |                 |              |\n"
@@ -379,12 +380,14 @@ def build_pdf():
     # ====================================================================
     # TECHNOLOGY STACK
     # ====================================================================
-    pdf.section_title("2. Technology Stack", keep=92)
+    pdf.section_title("2. Technology Stack", keep=104)
 
     pdf.styled_table(
         ["Layer", "Technology", "Purpose"],
         [
             ["UI Framework", "React 19 + TypeScript", "Component-based SPA"],
+            ["Build Tool", "Vite 8", "Dev server, production build, on-demand loading of the chat"],
+            ["Tests", "Vitest + Testing Library (jsdom)", "Unit and component tests, run with npm test"],
             ["Component Library", "Fluent UI v9", "Microsoft design system"],
             ["Charts", "Recharts 2.15", "Horizontal bar charts on the Insights tab of Home"],
             ["Authentication", "MSAL.js (@azure/msal-react)", "Azure AD OAuth 2.0 / OIDC"],
@@ -477,12 +480,33 @@ def build_pdf():
     pdf.subsection_title("Application Security")
     pdf.bullet("No backend server -- all API calls go directly to Dataverse with user's delegated token")
     pdf.bullet("Dataverse enforces row-level security based on the authenticated user")
-    pdf.bullet("No secrets in source code (Direct Line secret is the sole .env variable)")
+    pdf.bullet("No secrets in the source code or in the build. The app needs no .env file")
+    pdf.bullet(
+        "The Dataverse sign-in token is only ever sent to the Dataverse base URL. The service "
+        'layer refuses any other address, including a "next page" link that points elsewhere'
+    )
     pdf.bullet("Client-side routing uses HashRouter, so there are no server-side routes to protect")
     pdf.bullet("/work/* is anonymous at the portal; MSAL is the only sign-in for this app")
 
     pdf.subsection_title("Copilot Agent Security")
-    pdf.bullet("Direct Line secret exchanged for short-lived conversation token immediately")
+    pdf.bullet(
+        "No Direct Line secret. The chat asks the agent's token endpoint in Copilot Studio for "
+        "a short-lived conversation token, and that endpoint needs no secret"
+    )
+    pdf.bullet(
+        "The token endpoint will start a conversation for anyone who has its address. What "
+        "protects the agent is its own sign-in (Entra ID, set in Copilot Studio), so nothing "
+        "the agent can read or do should be reachable before sign-in"
+    )
+    pdf.bullet(
+        'If Web channel security ("Require secured access") is turned on in Copilot Studio, '
+        "the token endpoint stops working. The chat would then need a server-side token "
+        "exchange, which this app does not have"
+    )
+    pdf.bullet(
+        "The deploy checks stop a build that contains a Direct Line secret exchange from "
+        "reaching the portal"
+    )
     pdf.bullet("SSO token scoped to bot's custom API -- cannot access Dataverse")
     pdf.bullet("User identity passed from MSAL account to bot context")
     pdf.bullet("File uploads disabled in Web Chat")
@@ -490,7 +514,7 @@ def build_pdf():
     # ====================================================================
     # DATA ARCHITECTURE
     # ====================================================================
-    pdf.section_title("5. Data Architecture")
+    pdf.section_title("5. Data Architecture", keep=48)
 
     pdf.subsection_title("Dataverse Environment")
     pdf.bullet("https://og-dv.crm.dynamics.com", bold_lead="Environment URL:")
@@ -566,13 +590,20 @@ def build_pdf():
     )
     pdf.ln(3)
 
-    pdf.subsection_title("OData API Patterns", keep=42)
+    pdf.subsection_title("OData API Patterns", keep=46)
     pdf.body_text("", bold_lead="Reading data with expanded lookups:")
     pdf.code_block(
-        "GET /accounts?$select=accountid,name\n"
+        "GET /accounts?$filter=statecode eq 0\n"
+        "  &$select=accountid,name\n"
         "  &$expand=parentaccountid($select=accountid,name)\n"
         "  &$orderby=name asc\n"
-        "  &$top=100"
+        "Prefer: odata.maxpagesize=500"
+    )
+    pdf.body_text(
+        "There is no $top. Dataverse answers with up to 500 rows and, when there are more, an "
+        "@odata.nextLink address for the next page. listRequest follows it until there are no "
+        "more pages (at most 40 pages, 20,000 rows, as a stop against a runaway loop), so a "
+        "list always holds every record."
     )
     pdf.body_text("", bold_lead="Creating records with lookup binding:")
     pdf.code_block(
@@ -590,18 +621,25 @@ def build_pdf():
         '  "statecode": 1\n'
         "}"
     )
+    pdf.body_text("", bold_lead="Restoring a deactivated record:")
+    pdf.code_block(
+        "PATCH /tdvsp_actionitems(guid)\n"
+        "{\n"
+        '  "statecode": 0\n'
+        "}"
+    )
+    pdf.body_text("Each record type has an activateXxx function beside its deactivateXxx.")
     pdf.body_text(
         "",
-        bold_lead='Fetching inactive records (the "Show deactivated" switch on My Board):'
+        bold_lead='Fetching inactive records (the Deactivated page, and the "Show deactivated" '
+                  "switch on My Board):"
     )
     pdf.code_block(
         "GET /tdvsp_actionitems?$filter=statecode eq 1&$select=...&$orderby=..."
     )
     pdf.body_text(
-        "Service functions getActionItems, getIdeas, and getProjects accept an optional "
-        "statecode parameter (0 for active, 1 for inactive; defaults to 0). Only My Board "
-        "passes 1, and only for action items. Other pages calling these functions are "
-        "unaffected due to the default."
+        "All seven list functions accept an optional statecode parameter (0 for active, 1 for "
+        "inactive; defaults to 0)."
     )
     pdf.body_text("", bold_lead="Reading one record (the side panel):")
     pdf.code_block(
@@ -668,7 +706,7 @@ def build_pdf():
         "once, beside the page outlet."
     )
 
-    pdf.subsection_title("Key Components", keep=128)
+    pdf.subsection_title("Key Components", keep=214)
     pdf.styled_table(
         ["Component", "File", "Purpose"],
         [
@@ -679,13 +717,24 @@ def build_pdf():
             ["Pill", "components/Pill.tsx", "Status and priority pills, and the menu versions that change a value in place"],
             ["Segmented", "components/Segmented.tsx", "Labelled filter control for the task type filter"],
             ["ConfirmDeactivateDialog", "components/ConfirmDeactivateDialog.tsx", '"Are you sure?" dialog for deactivating a record'],
-            ["CopilotChat", "components/CopilotChat.tsx", "Floating AI chat widget (Copilot Studio)"],
+            ["CopilotChat", "components/CopilotChat.tsx", "The rocket button and the chat window's frame. Downloads the chat the first time it is used"],
+            ["CopilotChatBody", "components/CopilotChatBody.tsx", "One conversation with the Copilot Studio agent (Bot Framework Web Chat)"],
+            ["LoadFailed", "components/LoadFailed.tsx", '"Couldn\'t be loaded" with Try again, and "couldn\'t be refreshed" above rows loaded earlier'],
+            ["DeactivatedNotice", "components/DeactivatedNotice.tsx", "The warning with a Restore button on a deactivated record's panel"],
             ["NotesTimeline", "components/NotesTimeline.tsx", "Reusable notes with attachments"],
             ["RecordPanelHost", "panels/RecordPanelHost.tsx", "Renders the panel for the open record; one panel file per record type sits beside it"],
             ["RecordPanelContext", "context/RecordPanelContext.tsx", "The stack of open records, plus notifyDataChanged / useDataChanged"],
             ["NotificationContext", "context/NotificationContext.tsx", "Toast notifications"],
             ["ThemeContext", "context/ThemeContext.tsx", "Dark/light mode state + localStorage persistence"],
-            ["useLookups", "hooks/useLookups.ts", "Account, contact, and project lists for the panel dropdowns"],
+            ["listCache", "data/listCache.ts", "The shared lists: loaded once, shown at once, refreshed quietly"],
+            ["records", "data/records.ts", "One entry per record type: its names, how to load, activate and deactivate it, and its lists"],
+            ["useList", "hooks/useList.ts", "A page's view of one shared list: items, loading, failed, reload"],
+            ["useRecord", "hooks/useRecord.ts", "The record for a side panel: from the list at once, then refreshed"],
+            ["useRecordState", "hooks/useRecordState.ts", 'Restore a record, and the "deactivated" toast with Undo'],
+            ["useMediaQuery", "hooks/useMediaQuery.ts", "Whether the screen is narrow (720px and under)"],
+            ["useLookups", "hooks/useLookups.ts", "Account, contact, and project lists for the panel dropdowns (the shared lists)"],
+            ["copilotService", "services/copilotService.ts", "Gets the chat's conversation token from the agent's token endpoint"],
+            ["steadyConnection", "utils/steadyConnection.ts", "Keeps the chat's connection open across Web Chat remounts"],
             ["taskMeta", "utils/taskMeta.ts", "The one definition of status, priority, and type names, colors, and order"],
             ["dataverseService", "services/dataverseService.ts", "Centralized API layer"],
         ],
@@ -709,7 +758,12 @@ def build_pdf():
         "for the record on top: TaskPanel, IdeaPanel, ProjectPanel, MeetingPanel, "
         "ImpactPanel, AccountPanel, or ContactPanel"
     )
-    pdf.numbered_item(3, "The panel loads its one record with a single-record read")
+    pdf.numbered_item(
+        3,
+        "The panel calls useRecord(type, id). If the record is in a shared list, it shows at "
+        "once; a single-record read then refreshes it. If that refresh fails, the copy from "
+        "the list stays"
+    )
     pdf.numbered_item(
         4,
         "Each field saves itself. A text or date field saves on blur or Enter; a dropdown "
@@ -724,28 +778,77 @@ def build_pdf():
     )
     pdf.numbered_item(
         6,
-        "After a save, the panel calls notifyDataChanged(type). Every page, panel, and "
-        "lookup list that subscribed with useDataChanged([...]) reloads quietly, so the "
-        "list behind the panel is never stale"
+        "After a save, the panel calls notifyDataChanged(type). The shared lists that show "
+        "that kind of record refresh quietly, so the list behind the panel is never stale"
     )
     pdf.body_text(
         "Opening a record from inside another panel (a contact from an account, for "
         "example) pushes it on the stack and shows a Back button. A deactivated record "
-        "(statecode 1) opens read-only with a warning and no Park or Deactivate button."
+        "(statecode 1) opens read-only with a warning, a Restore button, and no Park or "
+        "Deactivate button."
     )
     pdf.body_text(
         "There is no view mode and edit mode, and no Save button. Creating a record is the "
         'exception: each page keeps a "New" dialog with Save and Cancel.'
     )
 
+    pdf.subsection_title("Shared Lists", keep=77)
+    pdf.body_text(
+        "Before December 2026 every page loaded its own list each time it was opened, behind "
+        "a spinner, and the command bar loaded all seven again. Now there is one copy of each "
+        "list for the whole app (data/listCache.ts)."
+    )
+    pdf.styled_table(
+        ["Situation", "What happens"],
+        [
+            ["First visit to a page", "The list loads; the page shows its spinner once"],
+            ["Coming back to a page", "The rows show at once. If the list is more than 30 seconds old, it is refreshed behind them"],
+            ["Two places ask for the same list at once", "One request is made and both get the answer"],
+            ["A record is created, changed, deactivated or restored", "notifyDataChanged(type) refreshes every list that shows that kind of record. An answer that was already on its way when the change happened is thrown away"],
+            ["A load fails with nothing to show", '"The tasks couldn\'t be loaded", with Try again'],
+            ["A refresh fails with rows already showing", 'The rows stay, under "The tasks couldn\'t be refreshed"'],
+        ],
+        [70, 105],
+    )
+    pdf.ln(3)
+    pdf.body_text(
+        "A list is described once, in data/records.ts, as a ListDef: its key, the kinds of "
+        "record that should refresh it, and how to load it. Each record type has an active "
+        "list and an inactive one. The inactive lists feed the Deactivated page and the "
+        '"Show deactivated" switch on My Board.'
+    )
+
+    pdf.subsection_title("Deactivate and Restore")
+    pdf.body_text(
+        "A record is never deleted (notes are the exception). Deactivating sets statecode to "
+        "1 and restoring sets it back to 0. There are three ways back:"
+    )
+    pdf.bullet('on the "deactivated" message, for eight seconds', bold_lead="Undo")
+    pdf.bullet(
+        "on the warning at the top of a deactivated record's panel",
+        bold_lead="Restore"
+    )
+    pdf.bullet("The Deactivated page, which lists every deactivated record by kind")
+
+    pdf.subsection_title("Small Screens and Keyboard")
+    pdf.body_text(
+        "At 720px wide and under, the sidebar starts closed. Opening it lays it over the "
+        "page, with a dimmed backdrop, instead of squeezing the page. It closes when a page "
+        "is chosen, the backdrop is tapped, or Escape is pressed. The chat window is never "
+        "larger than the screen."
+    )
+    pdf.body_text(
+        '"Skip to content" is the first Tab stop on every page. The current page is marked '
+        "for screen readers, and the sidebar's open and close button has a name."
+    )
     pdf.subsection_title("Command Bar")
     pdf.body_text(
         "CommandBar is one dialog for search, navigation, and quick create. Ctrl+K (Cmd+K "
         'on a Mac) or the "Search or create" box in the top bar opens it.'
     )
     pdf.bullet(
-        "On open it loads the seven record lists through the same service functions the "
-        "pages use, so each list has the same 100-record cap"
+        "It searches the seven shared lists. Lists that a page has already loaded give "
+        "results at once; the rest load when the bar opens"
     )
     pdf.bullet(
         "Typing filters the records by name (names that start with the text come first, at "
@@ -789,6 +892,8 @@ def build_pdf():
     pdf.bullet("Sets standard OData headers (OData-MaxVersion: 4.0, OData-Version: 4.0)")
     pdf.bullet("POST/PATCH requests include Prefer: return=representation")
     pdf.bullet("Returns parsed JSON for successful responses; null for 204")
+    pdf.bullet("listRequest reads a whole list, following @odata.nextLink 500 rows at a time")
+    pdf.bullet("Refuses to call any full URL that is not under the Dataverse base URL")
     pdf.bullet("Exported functions cover CRUD for all 7 entities + annotations + related records")
     pdf.bullet(
         "Each entity also has a single-record read (getAccount, getCustomer, getActionItem, "
@@ -813,9 +918,9 @@ def build_pdf():
         "of the portal."
     )
     pdf.code_block(
-        "dv-front-end                 og-portal                       Azure Static Web Apps\n"
-        "npm run build  -- copy -->   public/work/  -- push main -->  www.ohgeesolutions.com/work/\n"
-        "                                           (GitHub Actions)"
+        "dv-front-end                          og-portal                       Azure Static Web Apps\n"
+        "npm run deploy:portal  -- copy -->    public/work/  -- push main -->  www.ohgeesolutions.com/work/\n"
+        "(test, build, check)                                (GitHub Actions)"
     )
 
     pdf.subsection_title("Hosting", keep=67)
@@ -837,9 +942,9 @@ def build_pdf():
     pdf.styled_table(
         ["Setting", "File", "What breaks without it"],
         [
-            ['"homepage": "/work"', "package.json", "Scripts and styles are requested from the portal root and fail to load"],
+            ['base: "/work/"', "vite.config.ts", "Scripts and styles are requested from the portal root and fail to load"],
             ["HashRouter", "src/App.tsx", "Refreshing or opening a link to an inner page returns a 404"],
-            ["process.env.PUBLIC_URL in image paths", "src/components/CopilotChat.tsx", "Chat images are requested from the portal root and fail to load"],
+            ["import.meta.env.BASE_URL in image paths", "src/components/CopilotChat.tsx, CopilotChatBody.tsx", "Chat images are requested from the portal root and fail to load"],
             ['window.location.origin + "/work/" for both redirect URIs', "src/auth/msalConfig.ts", "Sign-in returns to the portal home page and loops"],
         ],
         [59, 41, 70],
@@ -852,43 +957,60 @@ def build_pdf():
 
     pdf.subsection_title("Build and Deploy")
     pdf.body_text(
-        "Run these in Git Bash from this repo, with og-portal checked out beside it on an "
-        "up-to-date main. The Direct Line secret must be in .env before you build, because it is "
-        "compiled into the bundle."
+        "One command, from this repo, with og-portal checked out beside it on an up-to-date "
+        "main:"
     )
     pdf.code_block(
-        "# 1. Build\n"
-        "npm run build                          # react-scripts -> ./build/\n"
-        "\n"
-        "# 2. Remove files the portal must not receive\n"
-        "rm build/staticwebapp.config.json      # conflicts with the portal's own config\n"
-        "rm -rf build/bartel                    # the portal gets this page from another repo\n"
-        "\n"
-        "# 3. Replace the portal's copy\n"
-        "rm -rf ../og-portal/public/work\n"
-        "cp -r build ../og-portal/public/work\n"
-        "\n"
-        "# 4. Check the redirect URIs: this should print 2 lines\n"
-        "grep -oE 'window\\.location\\.origin\\+\"/work/\"' ../og-portal/public/work/static/js/main.*.js\n"
-        "\n"
-        "# 5. Publish\n"
-        "cd ../og-portal\n"
-        "git add public/work\n"
-        'git commit -m "feat(work): update My Work build"\n'
-        "git push origin main"
+        "npm run deploy:portal             # stops after the copy, and prints the git commands to publish\n"
+        "npm run deploy:portal -- --push   # also commits and pushes og-portal, which publishes"
     )
-    pdf.body_text("To undo a release, revert that commit in og-portal and push.")
+    pdf.body_text(
+        "scripts/deploy-to-portal.ts does this, in order, and stops at the first thing that "
+        "goes wrong:"
+    )
+    pdf.numbered_item(
+        1,
+        "Checks that the portal repo is where it expects (../og-portal, or the folder named "
+        "in PORTAL_REPO)"
+    )
+    pdf.numbered_item(2, "Runs the tests")
+    pdf.numbered_item(3, "Builds (npm run build, which type-checks first)")
+    pdf.numbered_item(
+        4,
+        "Checks the build is fit for /work (scripts/portal-build.ts): every file index.html "
+        "asks for is under /work/, the sign-in and sign-out addresses both end in /work/, "
+        "and no script exchanges a Direct Line secret"
+    )
+    pdf.numbered_item(
+        5,
+        "Replaces og-portal/public/work with the build, leaving out "
+        "staticwebapp.config.json (it would clash with the portal's own) and bartel/ (the "
+        "portal gets that page from another repo)"
+    )
+    pdf.numbered_item(
+        6,
+        "With --push: commits public/work in the portal repo, naming the commit of this "
+        "repo that was built, and pushes. It refuses if the portal is not on main"
+    )
+    pdf.body_text(
+        "The portal is not touched until steps 1 to 4 have passed. To undo a release, revert "
+        "that commit in og-portal and push."
+    )
 
-    pdf.subsection_title("Environment Variables", keep=35)
+    pdf.subsection_title("Environment Variables", keep=40)
     pdf.styled_table(
         ["Variable", "Purpose", "Set At"],
         [
-            ["REACT_APP_COPILOT_DIRECT_LINE_SECRET", "Direct Line secret for Copilot chat", ".env file (build-time)"],
-            ["PORT", "Dev server port (defaults to 3000)", ".env file (dev-time)"],
+            ["VITE_COPILOT_TOKEN_ENDPOINT", "Optional. Points the chat at another agent's token endpoint. Not a secret", ".env file (build-time)"],
+            ["PORTAL_REPO", "Optional. Where the portal repo is, if not ../og-portal", "Shell, when running npm run deploy:portal"],
         ],
         [75, 55, 40],
     )
     pdf.ln(3)
+    pdf.body_text(
+        "None is required, and none is a secret. The dev server port is fixed at 3000 in "
+        "vite.config.ts, because sign-in is only registered for that address."
+    )
     pdf.body_text(
         "Azure Static Web Apps handles HTTPS enforcement, global CDN, and automatic SSL. Routes "
         "and response headers come from og-portal's staticwebapp.config.json; the copy in this "
@@ -898,23 +1020,28 @@ def build_pdf():
     # ====================================================================
     # COPILOT STUDIO INTEGRATION
     # ====================================================================
-    pdf.section_title("8. Copilot Studio Integration", keep=106)
+    pdf.section_title("8. Copilot Studio Integration", keep=125)
 
-    pdf.subsection_title("Architecture", keep=88)
+    pdf.subsection_title("Architecture", keep=107)
     pdf.code_block(
-        "CopilotChat Component\n"
+        "CopilotChat (rocket button + window frame, always loaded)\n"
         "  1. User clicks rocket button\n"
-        "  2. Acquire SSO token (MSAL)\n"
-        "  3. Exchange DL secret -> conversation token\n"
-        "  4. Create Direct Line connection\n"
-        "  5. Create Web Chat store (SSO middleware)\n"
-        "  6. Send startConversation event\n"
-        "  7. Render Bot Framework Web Chat\n"
-        "  8. Reset button tears down connection and starts fresh\n"
+        "  2. Download CopilotChatBody and Web Chat (first time only)\n"
         "         |\n"
         "         v\n"
-        "Bot Framework Direct Line\n"
-        "  Token endpoint: directline.botframework.com\n"
+        "CopilotChatBody (one conversation)\n"
+        "  3. Acquire SSO token (MSAL)\n"
+        "  4. GET a conversation token from the agent's token endpoint (no secret)\n"
+        "  5. Create Direct Line connection\n"
+        "  6. Create Web Chat store (SSO middleware)\n"
+        "  7. Send startConversation event\n"
+        "  8. Render Bot Framework Web Chat\n"
+        "  9. Close hides the window and keeps the conversation;\n"
+        "     the reset button ends it and starts a new one\n"
+        "         |\n"
+        "         v\n"
+        "Copilot Studio token endpoint              Bot Framework Direct Line\n"
+        "  *.environment.api.powerplatform.com  ->    directline.botframework.com\n"
         "         |\n"
         "         v\n"
         "Microsoft Copilot Studio Agent\n"
@@ -929,6 +1056,40 @@ def build_pdf():
     pdf.numbered_item(3, "Web Chat store middleware intercepts and posts token back")
     pdf.numbered_item(4, "Bot validates token and establishes authenticated context")
     pdf.numbered_item(5, "No manual sign-in card or popup shown to the user")
+
+    pdf.subsection_title("Loading on Demand", keep=45)
+    pdf.body_text(
+        "Bot Framework Web Chat is about two thirds of the app's code. It is in its own "
+        "file, which the browser fetches only when the rocket is first clicked (or a moment "
+        "earlier, when the pointer or the keyboard reaches the rocket)."
+    )
+    pdf.styled_table(
+        ["", "Before", "After"],
+        [
+            ["Downloaded when the app opens", "5.1 MB (1.29 MB compressed)", "1.6 MB (0.43 MB compressed)"],
+            ["Downloaded when the chat is first opened", "nothing more", "3.5 MB (0.87 MB compressed)"],
+        ],
+        [70, 50, 50],
+    )
+    pdf.ln(3)
+    pdf.body_text(
+        "If the chat file can't be fetched, the failure stays inside the chat window: it "
+        "says the assistant couldn't be loaded and offers to reload the page, and the rest "
+        "of the app carries on. This happens when a new version is published while a page "
+        "is open, because the file that page asks for is no longer on the server. An error "
+        "boundary (ChatGuard in CopilotChat.tsx) handles it. Without one, the failed fetch "
+        "would blank the whole app."
+    )
+
+    pdf.subsection_title("Keeping the Connection Steady")
+    pdf.body_text(
+        "Web Chat stops listening and ends its connection whenever it is removed from the "
+        "page. In development, React removes and re-adds every new component once, to "
+        "surface bugs. That first removal used to land in the middle of connecting and left "
+        "the chat stuck. steadyConnection gives Web Chat a stand-in: the real connection is "
+        "opened once, Web Chat's request to end it is ignored, and CopilotChatBody ends it "
+        "when the conversation is over."
+    )
 
     # ====================================================================
     # DESIGN SYSTEM
