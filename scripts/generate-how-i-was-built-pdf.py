@@ -1199,8 +1199,12 @@ def build_pdf():
                 "first, adding a task (it asked before creating), and a question that has "
                 "nothing to do with My Work (declined). Every answer was right, and a "
                 "caller that had not signed in still got only the sign-in card. The new "
-                "model writes longer answers than the instructions ask for, and the "
-                'greeting now says "Hello, I\'m my agent".'
+                "model wrote longer answers than the instructions ask for, and the "
+                'greeting said "Hello, I\'m my agent", because it used the agent\'s name. '
+                "Both were fixed the same morning: the greeting now says "
+                '"Hello, I\'m your My Work assistant", and three lines in the '
+                "instructions keep the answers short. The same conversation was run "
+                "again to check."
             )),
         ],
     )
