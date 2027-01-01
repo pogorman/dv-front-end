@@ -80,7 +80,7 @@ src/
 ├── services/       # dataverseService.ts (Dataverse Web API) and copilotService.ts (the chat's conversation token)
 ├── test/           # Test helpers: setup.ts, render.tsx (renderInApp), matchMedia.ts (mockScreen, resizeScreen)
 ├── types/          # TypeScript interfaces (index.ts)
-└── utils/          # Helper functions (formatDate.ts, parkingLot.ts, taskMeta.ts, steadyConnection.ts, signInExchange.ts, safeNoteHtml.ts)
+└── utils/          # Helper functions (formatDate.ts, parkingLot.ts, taskMeta.ts, steadyConnection.ts, signInExchange.ts, localDateStamp.ts, safeNoteHtml.ts)
 agent/
 └── instructions.md # The Copilot Studio agent's instructions, word for word (see Copilot Studio Integration)
 index.html          # The page Vite builds from (it moved here from public/)
@@ -272,7 +272,13 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 
 **The agent** is `o'g` (schema name `auto_agent_s82bp`) in the `og-dv` environment. It has one tool, the Microsoft Dataverse MCP Server, and no knowledge sources. Its instructions are kept in `agent/instructions.md`, word for word what is in Copilot Studio (the agent > Overview > Instructions). They tell it which tables My Work uses: a "task" is a row in `tdvsp_actionitem`, not in Dataverse's built-in `task` table. Without them it answered "no tasks" to "What tasks do I have?" (found and fixed 31 December 2026: it searched for "tasks", found the built-in table, and read that). Change the file and the agent together, publish the agent, and ask it the question again. Another agent in the same environment, Compass, also describes itself as the My Work assistant; this app does not use it.
 
-**Keep `{` and `}` out of the instructions.** Copilot Studio reads braces as a formula. On 31 December 2026 a line with `{Text(Now(), ...)}` and `{System.Conversation.LocalTimeZone}` was added to give the agent the user's local date. The agent then answered the first question of a conversation and replied "I'm not sure how to help with that" to every one after it, and still used the UTC date. The line was taken out the same night and follow-up questions worked again.
+**Three things about the agent that are easy to get wrong** (each cost a wrong turn on 31 December 2026):
+
+- **"Use general knowledge" must stay on** (Copilot Studio: Settings > Generative AI; `useModelKnowledge` in the agent's configuration). With it off, Copilot Studio throws away every reply that does not come straight from a Dataverse lookup: a question back to the user ("What's the name of the task?"), or a follow-up the agent can answer from the conversation ("Which one should I do first?"). The user gets "I'm sorry, I'm not sure how to help with that" instead, and after three of those the untouched Escalate message. It was off until that date. The instructions keep the agent to the user's work, so turning it on did not make it a general chatbot: asked for the capital of France, it says it only helps with My Work.
+- **What day it is.** The agent knows only the UTC date, which on a US evening is already tomorrow. The time zone the chat sends with each message does not reach it (`Conversation.LocalTimeZone` reads UTC). So the chat puts the user's own date on every message it sends (`channelData.localDate`, from `src/utils/localDateStamp.ts`), and one line of the instructions reads it: `{Text(System.Activity.ChannelData.localDate)}`. A message with no date on it makes the agent fall back to the UTC date.
+- **Braces in the instructions are formulas.** Copilot Studio works out anything between `{` and `}` before the agent reads it. That is how the date line works; keep braces out of the instructions otherwise.
+
+After any change to the agent, ask a second and a third question in the same conversation. Every fault found that day was invisible in the first answer.
 
 **What protects the agent** (two settings in Copilot Studio, turned on and checked on 31 December 2026):
 
@@ -294,7 +300,7 @@ Microsoft's guidance is two registrations, one for the agent's sign-in and one f
 1. User clicks rocket icon button (bottom-right corner). `CopilotChat.tsx` downloads `CopilotChatBody.tsx` (and Web Chat with it) if it has not already
 2. `CopilotChatBody` acquires an SSO token via MSAL for the bot's custom scope
 3. `fetchDirectLineToken()` in `copilotService.ts` gets a conversation token from the agent's token endpoint (a plain GET, no secret, no sign-in token)
-4. Creates the Direct Line connection and a Web Chat store with middleware that answers the agent's sign-in card with the SSO token (a `signin/tokenExchange` invoke) and hides the card
+4. Creates the Direct Line connection and a Web Chat store with middleware that answers the agent's sign-in card with the SSO token (a `signin/tokenExchange` invoke) and hides the card, and that adds the user's own date to every message sent (`channelData.localDate`)
 5. Sends `startConversation` event once connected to trigger bot greeting
 6. Renders Bot Framework Web Chat with a stand-in for the connection (`steadyConnection`)
 
@@ -311,8 +317,9 @@ As of 31 December 2026:
 - **The last four review suggestions are done** (Phase 17 in the same doc): the app builds with Vite, lists are shared and no longer capped at 100, deactivated records can be restored, the sidebar fits a phone, the chat loads on demand and holds no secret, and `npm run deploy:portal` replaces the manual copy.
 - **The chat answers from the right tables.** The agent had no instructions and read Dataverse's built-in `task` table, so it said there were no tasks. It now has instructions (`agent/instructions.md`), published on 31 December 2026. Checked against live data with test records: open tasks, overdue, personal, finished and deactivated tasks, ideas, meetings, adding a task and deactivating one. It asks before it changes anything and deactivates instead of deleting.
 - **The agent is closed to anyone who has not signed in**, and works with the signed-in user's own Dataverse access (see Copilot Studio Integration). Checked the same day: a script with no sign-in gets a sign-in card and no data; in the app's chat the sign-in is silent, and reading, adding and deactivating tasks all work.
+- **The agent holds a conversation, and knows what day it is for the user.** It asks when something is missing, answers follow-up questions, and uses the user's own date for "today" (see "Three things about the agent" in Copilot Studio Integration). Checked in the app's chat with the browser's clock set twelve hours back, so that the user's date and the UTC date differed.
 - **Note text is cleaned before it is shown** (`src/utils/safeNoteHtml.ts`), the sign-in page follows the light or dark theme, and Accounts and Contacts say "New Account" and "New Contact" like every other page.
-- **Tests.** 117 tests in 18 files run with `npm test`. They cover the data layer, the hooks, the shell, the chat launcher, the chat's silent sign-in, note cleaning, the Deactivated page and the deploy checks. The list pages (beyond the create button on two of them), the side panels, the board and the command bar have no tests of their own yet.
+- **Tests.** 123 tests in 19 files run with `npm test`. They cover the data layer, the hooks, the shell, the chat launcher, the chat's silent sign-in and the date it sends, note cleaning, the Deactivated page and the deploy checks. The list pages (beyond the create button on two of them), the side panels, the board and the command bar have no tests of their own yet.
 
 ### Not done yet
 
@@ -327,8 +334,7 @@ Smaller things noticed and left alone:
 
 - The related lists inside the account and contact panels (`getXxxByAccount`, `getXxxByContact`) still read a single page. They were never capped at 100, and one page is Dataverse's default of up to 5,000 rows, but they do not go through `listRequest`. Notes read the newest 50.
 
-- The agent's "today" is the UTC date. In the evening in the US it dates a new task tomorrow and calls a task due today overdue. One fix was tried and taken out (see "Keep `{` and `}` out of the instructions"). The chat does send the user's time zone with every message (`localTimezone`, for example `America/Chicago`), so the agent can be told; the way Microsoft documents is a topic that sets a variable from `Conversation.LocalTimeZoneOffset`. Test any fix with a second and a third question, not only the first.
-- The agent answers only about the user's records. Anything else, including "what is today's date?", gets "I'm not sure how to help with that", and three of those in a row gets the untouched Escalate message ("Escalating to a representative is not currently configured").
+- The agent's Escalate topic is the untouched template ("Escalating to a representative is not currently configured for this agent"). "Talk to a person", or three replies in a row that it cannot make, shows it.
 - The very first silent sign-in after sign-in was made required showed the Login card for a moment and then signed in anyway. The next eight conversation starts showed no card. Not reproduced, cause not found.
 - The first time a user connects (see "Each user connects once"), a second Copilot Studio tab opened by itself and closed again. Where it came from was not found. It has not happened since.
 - Four conversations with the agent at once got one "GenAIToolPlannerRateLimitReached" error. One at a time never did.

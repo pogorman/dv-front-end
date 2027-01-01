@@ -1484,7 +1484,7 @@ npm run deploy:portal  # Test, build, check, and copy the build into the portal 
 
 ### Tests
 
-Tests run on Vitest with Testing Library, in jsdom. `npm test` runs them once: 117 tests in 18 files as of 31 December 2026.
+Tests run on Vitest with Testing Library, in jsdom. `npm test` runs them once: 123 tests in 19 files as of 1 January 2027.
 
 - **Covered:** the data layer (`dataverseService`, `listCache`, `copilotService`), the hooks (`useList`, `useRecord`, `useRecordState`), the shell (`AppShell`), the chat launcher (`CopilotChat`), the Deactivated page, the helpers in `utils/`, and the deploy checks (`scripts/portal-build.ts`)
 - **Not covered yet:** the list pages, the side panels, the board, and the command bar have no tests of their own

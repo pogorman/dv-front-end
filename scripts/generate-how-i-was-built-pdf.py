@@ -345,7 +345,7 @@ def build_pdf():
         "that load once, a way to restore deactivated records, a sidebar that fits a "
         "phone, and a chat with no secret in it. Phase 18 found out why the chat's agent "
         "said there were no tasks, and gave it instructions. Phase 19 closed the agent to "
-        "anyone who has not signed in."
+        "anyone who has not signed in, and made it hold a conversation."
     )
 
     # ====================================================================
@@ -965,7 +965,7 @@ def build_pdf():
                 "Vitest and Testing Library run the tests. The first ones covered the "
                 "helpers that already existed (dates, the parking lot, status and priority "
                 "names). Every later round wrote its test first and watched it fail. There "
-                "were 94 tests at the end of this phase, and 117 after Phase 19.",
+                "were 94 tests at the end of this phase, and 123 after Phase 19.",
                 "npm run deploy:portal replaced the list of copy commands. It tests, "
                 "builds, checks that the build is fit to be served from /work, and only "
                 "then touches the portal repo.",
@@ -1153,15 +1153,33 @@ def build_pdf():
                 "deactivates instead of deleting, and asks first). Each was compared with "
                 "what Dataverse held."
             )),
-            ("One fix that was taken back.", (
+            ("A wrong conclusion, corrected.", (
                 'The agent\'s "today" is the UTC date, so on a US evening it calls a task '
                 "due today overdue. A line was added to its instructions with two "
-                "formulas, the time now and the user's time zone. The agent answered the "
-                'first question of a conversation and replied "I\'m not sure how to help '
-                'with that" to every one after it, and still used the UTC date. The line '
-                "was removed, follow-up questions worked again, and the UTC date is back "
-                "on the list of things not done. The lesson: test an agent change with a "
-                "second and a third question, not only the first."
+                "formulas, the time now and the user's time zone. Follow-up questions "
+                'then got "I\'m not sure how to help with that", the line was blamed, '
+                "taken out, and written up as the cause. It was not. The same reply came "
+                "back on the live site with the line gone. The cause was a setting that "
+                'had been off all along: "Use general knowledge". With it off, Copilot '
+                "Studio discards every reply that does not come straight from a lookup, "
+                'so the agent could not ask "What\'s the name of the task?" or answer '
+                '"Which one should I do first?". Earlier checks had never asked a '
+                "follow-up that needed no lookup. The setting was turned on, and the "
+                "instructions gained a line that keeps the agent to the user's work."
+            )),
+            ("Today, for the user.", (
+                "Once the agent could say what it knew, it said its time zone for the "
+                "user was UTC: the zone the chat sends with each message does not reach "
+                "it. So the chat now sends the user's own date with every message, and "
+                "one line of the instructions reads it. Checked in the app with the "
+                "browser's clock set twelve hours back, so that the user's date was "
+                "31 December while UTC was 1 January: the agent called the 31 December "
+                "task due today, not overdue, and dated a new task 31 December."
+            )),
+            ("Two lessons.", (
+                "Test an agent change with a second and a third question, not only the "
+                "first. And when two things change at once, the first explanation that "
+                "fits is not proved."
             )),
             ("Small things from the review:", (
                 "note text is cleaned before it is put on the page (formatting is kept; "

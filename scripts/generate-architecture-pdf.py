@@ -1131,9 +1131,29 @@ def build_pdf():
     pdf.body_text(
         'They also say what "open", "overdue" and "waiting on others" mean, to ask before '
         "changing anything, to deactivate instead of delete, and to answer in short lists "
-        "that fit the chat window. Keep { and } out of them: Copilot Studio reads braces as "
-        "a formula, and a line with two formulas in it made the agent stop answering "
-        "follow-up questions until it was taken out."
+        "that fit the chat window."
+    )
+    pdf.body_text(
+        "Two more things make the agent usable in a conversation, both found on "
+        "31 December 2026:"
+    )
+    pdf.bullet(
+        "The agent knows only the UTC date, which on a US evening is already tomorrow, and "
+        "the time zone the chat sends does not reach it. So the chat puts the user's own "
+        "date on every message (channelData.localDate, from src/utils/localDateStamp.ts), "
+        "and one line of the instructions reads it with a formula: "
+        "{Text(System.Activity.ChannelData.localDate)}. Copilot Studio works out anything "
+        "between braces before the agent reads the instructions, so braces must stay out "
+        "of them otherwise",
+        bold_lead="What day it is."
+    )
+    pdf.bullet(
+        "(Copilot Studio: Settings > Generative AI). With it off, Copilot Studio discards "
+        "every reply that does not come straight from a Dataverse lookup, such as a "
+        "question back to the user or a follow-up answered from the conversation, and the "
+        'user gets "I\'m not sure how to help with that". The instructions keep the agent '
+        "to the user's work",
+        bold_lead='"Use general knowledge" is on'
     )
     pdf.body_text(
         "Why they are needed: Dataverse has a built-in table called Task, and the app's "

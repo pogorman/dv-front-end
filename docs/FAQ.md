@@ -232,7 +232,11 @@ That is the agent asking for your own Dataverse connection, once. Click **Open c
 
 ### The chat says "I'm not sure how to help with that". Why?
 
-The agent only answers about your records: tasks, ideas, projects, meetings, impacts, accounts and contacts. Ask it something else and that is the reply.
+It should not, for anything about your work. Until 31 December 2026 a setting in Copilot Studio ("Use general knowledge") was off, and the agent could not ask you a question back or answer a follow-up: it gave this reply instead. The setting is on now. Asked about something that is not your work, the agent says it only helps with My Work.
+
+### How does the chat know what day it is for me?
+
+The app sends your own date with every message, and the agent uses it as "today". Without that it would use the UTC date, which on a US evening is already tomorrow: a task due today would be called overdue.
 
 ### The chat said I have no tasks, but I do. Why?
 
