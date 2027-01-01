@@ -413,9 +413,11 @@ const ContactsSection: React.FC<SectionProps> = ({ accountId, accountName, canAd
   const handleAdd = () =>
     add(() =>
       createCustomer({
-        ...form,
         firstname: form.firstname.trim(),
         lastname: form.lastname.trim(),
+        emailaddress1: form.emailaddress1.trim(),
+        telephone1: form.telephone1.trim(),
+        jobtitle: form.jobtitle.trim(),
         "parentcustomerid_account@odata.bind": `/accounts(${accountId})`,
       })
     );

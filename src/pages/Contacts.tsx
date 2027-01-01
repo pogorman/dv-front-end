@@ -243,9 +243,9 @@ export const Contacts: React.FC = () => {
     } = {
       firstname: formData.firstname.trim(),
       lastname: formData.lastname.trim(),
-      emailaddress1: formData.emailaddress1,
-      telephone1: formData.telephone1,
-      jobtitle: formData.jobtitle,
+      emailaddress1: formData.emailaddress1.trim(),
+      telephone1: formData.telephone1.trim(),
+      jobtitle: formData.jobtitle.trim(),
     };
     if (formData.accountId) {
       payload["parentcustomerid_account@odata.bind"] = `/accounts(${formData.accountId})`;

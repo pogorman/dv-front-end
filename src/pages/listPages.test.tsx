@@ -714,3 +714,29 @@ describe.each(cases)("$page page", (c) => {
     expect(await nameButton(c.firstName)).toBeInTheDocument();
   });
 });
+
+describe("the New Contact form", () => {
+  it.each([
+    ["email", "Email", "  dee@tailspin.example ", { emailaddress1: "dee@tailspin.example" }],
+    ["phone", "Phone", " 555-0142  ", { telephone1: "555-0142" }],
+    ["job title", "Job Title", "  Operations lead ", { jobtitle: "Operations lead" }],
+  ])("leaves out spaces typed before or after the %s", async (_what, label, typed, sent) => {
+    const create = vi.mocked(service.createCustomer);
+    renderInApp(<Contacts />, "/contacts");
+    fireEvent.click(await screen.findByRole("button", { name: "New Contact" }));
+    typeInto(inNewForm().getByLabelText(/^First Name/), "Dee");
+    typeInto(inNewForm().getByLabelText(/^Last Name/), "Park");
+    typeInto(inNewForm().getByLabelText(label), typed);
+    fireEvent.click(inNewForm().getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create).toHaveBeenCalledWith({
+      firstname: "Dee",
+      lastname: "Park",
+      emailaddress1: "",
+      telephone1: "",
+      jobtitle: "",
+      ...sent,
+    });
+  });
+});

@@ -1495,6 +1495,33 @@ describe("the Add Contact and Add Meeting forms", () => {
     expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
+  it.each([
+    ["email", "Email", "  priya@fabrikam.example ", { emailaddress1: "priya@fabrikam.example" }],
+    ["phone", "Phone", " 555-0177  ", { telephone1: "555-0177" }],
+    ["job title", "Job Title", "  Finance lead ", { jobtitle: "Finance lead" }],
+  ])("leaves out spaces typed before or after a contact's %s", async (_what, label, typed, sent) => {
+    const create = mock(service.createCustomer).mockResolvedValue({});
+    const panel = await openAccount();
+    fireEvent.click(await within(panel).findByRole("button", { name: "Add contact" }));
+    const form = await findModal("Add Contact to Fabrikam");
+
+    typeIn(form, /^First Name/, "Priya");
+    typeIn(form, /^Last Name/, "Nair");
+    typeIn(form, label, typed);
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create).toHaveBeenCalledWith({
+      firstname: "Priya",
+      lastname: "Nair",
+      emailaddress1: "",
+      telephone1: "",
+      jobtitle: "",
+      "parentcustomerid_account@odata.bind": "/accounts(acc-fabrikam)",
+      ...sent,
+    });
+  });
+
   it("counts the characters of a meeting's summary", async () => {
     const panel = await openAccount();
     fireEvent.click(await within(panel).findByRole("button", { name: "Add meeting" }));
