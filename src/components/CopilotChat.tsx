@@ -84,7 +84,38 @@ const useStyles = makeStyles({
     flexDirection: "column",
     ...shorthands.gap("12px"),
   },
+  failedNote: {
+    color: tokens.colorNeutralForeground3,
+    textAlign: "center",
+    ...shorthands.padding("0", "24px"),
+  },
 });
+
+interface ChatGuardProps {
+  fallback: React.ReactNode;
+  children: React.ReactNode;
+}
+
+/**
+ * Keeps a failure in the chat inside the chat window. Without it, a chat file that can't be
+ * fetched (the usual case: My Work was updated while this page was open, and the old file is
+ * gone) or an error inside Web Chat would take the whole app down to a blank page.
+ */
+class ChatGuard extends React.Component<ChatGuardProps, { hasFailed: boolean }> {
+  state = { hasFailed: false };
+
+  static getDerivedStateFromError() {
+    return { hasFailed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error("The chat couldn't be shown:", error);
+  }
+
+  render() {
+    return this.state.hasFailed ? this.props.fallback : this.props.children;
+  }
+}
 
 export const CopilotChat: React.FC = () => {
   const styles = useStyles();
@@ -154,16 +185,31 @@ export const CopilotChat: React.FC = () => {
             </div>
           </div>
           <div className={styles.chatBody}>
-            <Suspense
+            <ChatGuard
+              key={conversation}
               fallback={
                 <div className={styles.loadingContainer}>
-                  <Spinner size="medium" />
-                  <Text>Loading the assistant...</Text>
+                  <Text weight="semibold">The assistant couldn't be loaded</Text>
+                  <Text className={styles.failedNote}>
+                    This can happen just after My Work has been updated. Reloading the page fixes it.
+                  </Text>
+                  <Button appearance="primary" onClick={() => window.location.reload()}>
+                    Reload My Work
+                  </Button>
                 </div>
               }
             >
-              <CopilotChatBody key={conversation} />
-            </Suspense>
+              <Suspense
+                fallback={
+                  <div className={styles.loadingContainer}>
+                    <Spinner size="medium" />
+                    <Text>Loading the assistant...</Text>
+                  </div>
+                }
+              >
+                <CopilotChatBody />
+              </Suspense>
+            </ChatGuard>
           </div>
         </div>
       )}

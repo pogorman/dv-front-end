@@ -282,6 +282,8 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 5. Sends `startConversation` event once connected to trigger bot greeting
 6. Renders Bot Framework Web Chat with a stand-in for the connection (`steadyConnection`)
 
+**If the chat can't be loaded:** `ChatGuard` in `CopilotChat.tsx` (an error boundary) keeps the failure inside the chat window: "The assistant couldn't be loaded", with a Reload My Work button. The usual cause is a new version being published while the page is open, so the chat file the page asks for is no longer there. Without the guard, that failed download blanks the whole app. Keep anything that is loaded on demand inside a guard like it.
+
 **Why `steadyConnection`:** Web Chat stops listening and ends its connection whenever it unmounts. In development React mounts every new component twice (StrictMode), and that first unmount lands mid-connect, which used to leave the chat stuck on "Taking longer than usual to connect". The stand-in opens the real connection once, ignores Web Chat's request to end it, and `CopilotChatBody`'s effect ends it when the conversation is really over. Keep the connection inside that effect.
 
 ## Where Things Stand
@@ -291,7 +293,7 @@ As of 31 December 2026:
 - **Live.** The redesign (Home with Today and Insights, the status board, the side panel, Ctrl+K, the calmer look) and the bug fixes that went before it are deployed at the live URL. Phase 16 in [docs/HOW-I-WAS-BUILT.md](docs/HOW-I-WAS-BUILT.md) has the full account.
 - **Data.** The seeded demo records were deleted from Dataverse on purpose, so the app opens on its empty first-run state. One portal contact remains in `contacts`.
 - **The last four review suggestions are done** (Phase 17 in the same doc): the app builds with Vite, lists are shared and no longer capped at 100, deactivated records can be restored, the sidebar fits a phone, the chat loads on demand and holds no secret, and `npm run deploy:portal` replaces the manual copy.
-- **Tests.** 92 tests in 14 files run with `npm test`. They cover the data layer, the hooks, the shell, the chat launcher, the Deactivated page and the deploy checks. The list pages, the side panels, the board and the command bar have no tests of their own yet.
+- **Tests.** 94 tests in 15 files run with `npm test`. They cover the data layer, the hooks, the shell, the chat launcher, the Deactivated page and the deploy checks. The list pages, the side panels, the board and the command bar have no tests of their own yet.
 
 ### Not done yet
 
