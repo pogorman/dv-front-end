@@ -6,6 +6,7 @@ import { copilotConfig } from "../auth/msalConfig";
 import { useTheme } from "../context/ThemeContext";
 import { fetchDirectLineToken } from "../services/copilotService";
 import { steadyConnection } from "../utils/steadyConnection";
+import { answerSignIn, findTokenExchange, TokenExchangeAnswer } from "../utils/signInExchange";
 
 // One conversation with the Copilot Studio agent. This file pulls in Bot Framework Web Chat,
 // so CopilotChat.tsx loads it only when the chat is first opened. Mounting it again (a new
@@ -89,37 +90,27 @@ const CopilotChatBody: React.FC = () => {
         release = steady.release;
         const from = { id: userId, name: userName };
 
-        // When the agent asks who the user is, answer with their Entra token instead of showing a sign-in card
+        // When the agent sends its sign-in card, answer with the user's Entra token and keep the card
+        // off the screen. If the agent doesn't take the token, the card is shown after all.
         const store = createStore({}, () => (next: (action: unknown) => unknown) => (action: unknown) => {
-          const incoming = action as {
-            type: string;
-            payload?: { activity?: { type: string; name: string; value?: { connectionName?: string; id?: string } } };
-          };
-          const activity = incoming.payload?.activity;
-          if (
-            incoming.type === "DIRECT_LINE/INCOMING_ACTIVITY" &&
-            activity?.type === "invoke" &&
-            activity.name === "signin/tokenExchange"
-          ) {
-            const connectionName = activity.value?.connectionName;
-            const exchangeId = activity.value?.id;
-            (async () => {
-              const userToken = ssoToken ?? (await acquireSsoToken());
-              if (!userToken) {
-                console.warn("No sign-in token is available for the assistant");
-                return;
-              }
-              dl.postActivity({
-                type: "event",
-                name: "signin/tokenExchange",
-                from,
-                value: { id: exchangeId || connectionName, connectionName, token: userToken },
-              } as Parameters<typeof dl.postActivity>[0]).subscribe({
-                error: (err: Error) => console.error("Failed to sign in to the assistant:", err),
+          const incoming = action as { type: string; payload?: { activity?: Parameters<typeof findTokenExchange>[0] } };
+          const exchange =
+            incoming.type === "DIRECT_LINE/INCOMING_ACTIVITY" ? findTokenExchange(incoming.payload?.activity) : null;
+          if (!exchange) return next(action);
+
+          const getToken = async () => ssoToken ?? (await acquireSsoToken());
+          const post = (answer: TokenExchangeAnswer) =>
+            new Promise<string>((resolve, reject) => {
+              // Direct Line's own types don't list "invoke", which is what the agent expects here
+              dl.postActivity({ ...answer, from } as unknown as Parameters<typeof dl.postActivity>[0]).subscribe({
+                next: resolve,
+                error: reject,
               });
-            })();
-          }
-          return next(action);
+            });
+          answerSignIn(exchange, getToken, post).then((isSignedIn) => {
+            if (!isSignedIn) next(action);
+          });
+          return undefined;
         });
 
         // Once connected, ask the agent for its greeting
