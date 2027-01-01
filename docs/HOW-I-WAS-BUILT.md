@@ -1,6 +1,6 @@
 # My Work — How I Was Built
 
-**Last Updated:** December 2026
+**Last Updated:** January 2027
 
 ---
 
@@ -317,6 +317,7 @@ The same night, the two settings Phase 18 left for the owner, and the small thin
 - **Two lessons.** Test an agent change with a second and a third question, not only the first. And when two things change at once, the first explanation that fits is not proved.
 - **Small things from the review:** note text is cleaned before it is put on the page (formatting is kept; scripts, images, frames and anything that runs on a click are removed); the sign-in page follows the light or dark theme instead of always being dark; Accounts and Contacts say "New Account" and "New Contact" like every other page.
 - **Left for the owner:** regenerate the agent's Direct Line secrets, and pick a new model for the agent before 15 February 2027.
+- **Both done the next morning.** On 1 January 2027 the owner regenerated the secrets, gave the agent a new model, renamed it from "o'g" to "my agent", and published. The live chat was then asked four things in one conversation: open tasks, which to do first, adding a task (it asked before creating), and a question that has nothing to do with My Work (declined). Every answer was right, and a caller that had not signed in still got only the sign-in card. The new model writes longer answers than the instructions ask for, and the greeting now says "Hello, I'm my agent".
 
 ---
 

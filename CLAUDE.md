@@ -270,7 +270,7 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 - Floating button: inline SVG rocket (no background/border) — only place the rocket icon is still used
 - Bot avatar & chat header icon: `${import.meta.env.BASE_URL}images/og_logo_white.png`
 
-**The agent** is `o'g` (schema name `auto_agent_s82bp`) in the `og-dv` environment. It has one tool, the Microsoft Dataverse MCP Server, and no knowledge sources. Its instructions are kept in `agent/instructions.md`, word for word what is in Copilot Studio (the agent > Overview > Instructions). They tell it which tables My Work uses: a "task" is a row in `tdvsp_actionitem`, not in Dataverse's built-in `task` table. Without them it answered "no tasks" to "What tasks do I have?" (found and fixed 31 December 2026: it searched for "tasks", found the built-in table, and read that). Change the file and the agent together, publish the agent, and ask it the question again. Another agent in the same environment, Compass, also describes itself as the My Work assistant; this app does not use it.
+**The agent** is `my agent` (schema name `auto_agent_s82bp`; it was named `o'g` until 1 January 2027) in the `og-dv` environment. It has one tool, the Microsoft Dataverse MCP Server, and no knowledge sources. Its instructions are kept in `agent/instructions.md`, word for word what is in Copilot Studio (the agent > Overview > Instructions). They tell it which tables My Work uses: a "task" is a row in `tdvsp_actionitem`, not in Dataverse's built-in `task` table. Without them it answered "no tasks" to "What tasks do I have?" (found and fixed 31 December 2026: it searched for "tasks", found the built-in table, and read that). Change the file and the agent together, publish the agent, and ask it the question again. Another agent in the same environment, Compass, also describes itself as the My Work assistant; this app does not use it.
 
 **Three things about the agent that are easy to get wrong** (each cost a wrong turn on 31 December 2026):
 
@@ -279,6 +279,8 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 - **Braces in the instructions are formulas.** Copilot Studio works out anything between `{` and `}` before the agent reads it. That is how the date line works; keep braces out of the instructions otherwise.
 
 After any change to the agent, ask a second and a third question in the same conversation. Every fault found that day was invisible in the first answer.
+
+**The model was changed on 1 January 2027.** The owner moved the agent off Claude Sonnet 4.6 (its definition now reads `modelNameHint: GPT6Chat`), renamed it from `o'g` to `my agent`, changed the first line of its instructions to match, and published. Checked afterwards in the live chat, in one conversation, against three test tasks: open tasks with the right dates and the right one called overdue, "Which one should I do first?", "Add a task" (it asked for a name, asked before creating, and the record was in Dataverse only after "Yes"), and the capital of France (declined). Sign-in, "Use general knowledge" and the tool's end-user credentials were all as before. Two things are different: the greeting now reads "Hello, I'm my agent. How can I help?", because it uses the agent's name, and the answers are longer than the instructions ask for, with a coloured dot in front of each task and advice nobody asked for after the list.
 
 **What protects the agent** (two settings in Copilot Studio, turned on and checked on 31 December 2026):
 
@@ -323,10 +325,7 @@ As of 31 December 2026:
 
 ### Not done yet
 
-For the owner, in Copilot Studio (not in this repo):
-
-- **Regenerate the agent's Direct Line secrets** (Settings > Security > Web channel security). The old secret was readable in every build published before 31 December 2026. The app no longer uses it, so regenerating breaks nothing here.
-- **Pick a new model for the agent before 15 February 2027.** It runs on Claude Sonnet 4.6, which the cheat sheets' open items list as retiring in Copilot Studio that day. Ask it "What tasks do I have?" again after the change.
+Nothing is left for the owner in Copilot Studio. Both items that were here were done on 1 January 2027: the agent's Direct Line secrets were regenerated (the old one was readable in every build published before 31 December 2026; the app does not use them), and the agent was given a new model (see Copilot Studio Integration).
 
 Not checked against live data: reading past the first page of 500 rows (covered by tests only; the environment holds too few records).
 

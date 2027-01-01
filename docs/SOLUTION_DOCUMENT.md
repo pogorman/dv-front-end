@@ -5,7 +5,7 @@
 **Platform:** Web (Single Page Application)
 **Hosting:** Azure Static Web Apps, through `og-portal`
 **URL:** https://www.ohgeesolutions.com/work/
-**Last Updated:** December 2026
+**Last Updated:** January 2027
 
 ---
 
@@ -187,7 +187,7 @@ The application is secured with Azure Active Directory (Azure AD) authentication
 | Secret | Storage | Notes |
 |--------|---------|-------|
 | **MSAL Client ID** | Source code (`msalConfig.ts`) | Public client — no client secret needed for SPAs |
-| **Direct Line Secret** | Not in the app | Removed in December 2026. Builds published before then carried one, so the agent's Direct Line secrets should be regenerated in Copilot Studio; the app no longer uses them, so that breaks nothing here |
+| **Direct Line Secret** | Not in the app | Removed in December 2026. Builds published before then carried one, so the agent's Direct Line secrets were regenerated in Copilot Studio on 1 January 2027; the app does not use them |
 | **Chat Token Endpoint** | Source code (`copilotConfig.tokenEndpoint` in `msalConfig.ts`) | An address, not a secret. `VITE_COPILOT_TOKEN_ENDPOINT` can override it at build time |
 | **Chat Conversation Token** | Memory, for one conversation | Short-lived; fetched from the token endpoint each time a conversation starts |
 | **Azure AD Tokens** | `sessionStorage` | Managed by MSAL; auto-refresh; cleared on tab close |

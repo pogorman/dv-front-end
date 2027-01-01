@@ -78,7 +78,7 @@ class HowBuiltPDF(FPDF):
         self.set_font("Helvetica", "", 7)
         self.set_text_color(*LIGHT)
         self.ln(3)
-        self.cell(0, 4, sanitize_text("Confidential | December 2026"), align="C")
+        self.cell(0, 4, sanitize_text("Confidential | January 2027"), align="C")
 
     # -- Helpers --------------------------------------------------------------
     def section_title(self, text, keep=35):
@@ -314,7 +314,7 @@ def build_pdf():
     pdf.set_y(78)
     pdf.set_font("Helvetica", "", 11)
     pdf.set_text_color(160, 185, 210)
-    pdf.cell(0, 7, "December 2026", align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 7, "January 2027", align="C", new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_y(110)
     pdf.set_font("Helvetica", "", 10)
@@ -1191,6 +1191,16 @@ def build_pdf():
             ("Left for the owner:", (
                 "regenerate the agent's Direct Line secrets, and pick a new model for the "
                 "agent before 15 February 2027."
+            )),
+            ("Both done the next morning.", (
+                "On 1 January 2027 the owner regenerated the secrets, gave the agent a new "
+                'model, renamed it from "o\'g" to "my agent", and published. The live chat '
+                "was then asked four things in one conversation: open tasks, which to do "
+                "first, adding a task (it asked before creating), and a question that has "
+                "nothing to do with My Work (declined). Every answer was right, and a "
+                "caller that had not signed in still got only the sign-in card. The new "
+                "model writes longer answers than the instructions ask for, and the "
+                'greeting now says "Hello, I\'m my agent".'
             )),
         ],
     )
