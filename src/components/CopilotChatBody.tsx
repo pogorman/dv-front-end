@@ -7,6 +7,7 @@ import { useTheme } from "../context/ThemeContext";
 import { fetchDirectLineToken } from "../services/copilotService";
 import { steadyConnection } from "../utils/steadyConnection";
 import { answerSignIn, findTokenExchange, TokenExchangeAnswer } from "../utils/signInExchange";
+import { localDate, stampLocalDate } from "../utils/localDateStamp";
 
 // One conversation with the Copilot Studio agent. This file pulls in Bot Framework Web Chat,
 // so CopilotChat.tsx loads it only when the chat is first opened. Mounting it again (a new
@@ -96,7 +97,8 @@ const CopilotChatBody: React.FC = () => {
           const incoming = action as { type: string; payload?: { activity?: Parameters<typeof findTokenExchange>[0] } };
           const exchange =
             incoming.type === "DIRECT_LINE/INCOMING_ACTIVITY" ? findTokenExchange(incoming.payload?.activity) : null;
-          if (!exchange) return next(action);
+          // Everything else passes through. A message to the agent takes the user's date with it
+          if (!exchange) return next(stampLocalDate(action, localDate()));
 
           const getToken = async () => ssoToken ?? (await acquireSsoToken());
           const post = (answer: TokenExchangeAnswer) =>
