@@ -411,7 +411,14 @@ const ContactsSection: React.FC<SectionProps> = ({ accountId, accountName, canAd
   });
 
   const handleAdd = () =>
-    add(() => createCustomer({ ...form, "parentcustomerid_account@odata.bind": `/accounts(${accountId})` }));
+    add(() =>
+      createCustomer({
+        ...form,
+        firstname: form.firstname.trim(),
+        lastname: form.lastname.trim(),
+        "parentcustomerid_account@odata.bind": `/accounts(${accountId})`,
+      })
+    );
 
   return (
     <>
@@ -478,7 +485,7 @@ const TasksSection: React.FC<SectionProps> = ({ accountId, accountName, canAdd }
   const handleAdd = () =>
     add(() =>
       createActionItem({
-        tdvsp_name: form.tdvsp_name,
+        tdvsp_name: form.tdvsp_name.trim(),
         // Blank date means today, in the user's time zone (en-CA formats as YYYY-MM-DD)
         tdvsp_date: form.tdvsp_date || new Date().toLocaleDateString("en-CA"),
         tdvsp_taskstatus: form.tdvsp_taskstatus ? Number(form.tdvsp_taskstatus) : undefined,
@@ -567,7 +574,7 @@ const IdeasSection: React.FC<SectionProps> = ({ accountId, accountName, canAdd }
   const handleAdd = () =>
     add(() =>
       createIdea({
-        tdvsp_name: form.tdvsp_name,
+        tdvsp_name: form.tdvsp_name.trim(),
         tdvsp_description: form.tdvsp_description || undefined,
         tdvsp_category: form.tdvsp_category ? (Number(form.tdvsp_category) as IdeaCategory) : undefined,
         "tdvsp_Account@odata.bind": `/accounts(${accountId})`,
@@ -636,7 +643,7 @@ const ImpactsSection: React.FC<SectionProps> = ({ accountId, accountName, canAdd
   const handleAdd = () =>
     add(() =>
       createImpact({
-        tdvsp_name: form.tdvsp_name,
+        tdvsp_name: form.tdvsp_name.trim(),
         tdvsp_description: form.tdvsp_description,
         // Blank date means today, in the user's time zone (en-CA formats as YYYY-MM-DD)
         tdvsp_date: form.tdvsp_date || new Date().toLocaleDateString("en-CA"),
@@ -700,7 +707,7 @@ const MeetingsSection: React.FC<SectionProps> = ({ accountId, accountName, canAd
   const handleAdd = () =>
     add(() =>
       createMeetingSummary({
-        tdvsp_name: form.tdvsp_name,
+        tdvsp_name: form.tdvsp_name.trim(),
         tdvsp_date: form.tdvsp_date || undefined,
         tdvsp_summary: form.tdvsp_summary || undefined,
         "tdvsp_Account@odata.bind": `/accounts(${accountId})`,

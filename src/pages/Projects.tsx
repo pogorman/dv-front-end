@@ -242,7 +242,7 @@ export const Projects: React.FC = () => {
       tdvsp_description?: string;
       "tdvsp_Account@odata.bind"?: string;
     } = {
-      tdvsp_name: formData.tdvsp_name,
+      tdvsp_name: formData.tdvsp_name.trim(),
       tdvsp_description: formData.tdvsp_description || undefined,
     };
     if (formData.accountId) {

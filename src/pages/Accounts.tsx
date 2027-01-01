@@ -204,7 +204,7 @@ export const Accounts: React.FC = () => {
   const handleSaveNew = async () => {
     setSaving(true);
     try {
-      const payload: { name: string; "parentaccountid@odata.bind"?: string } = { name };
+      const payload: { name: string; "parentaccountid@odata.bind"?: string } = { name: name.trim() };
       if (parentAccountId) {
         payload["parentaccountid@odata.bind"] = `/accounts(${parentAccountId})`;
       }

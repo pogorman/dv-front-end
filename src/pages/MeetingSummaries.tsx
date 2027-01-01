@@ -260,7 +260,7 @@ export const MeetingSummaries: React.FC = () => {
       tdvsp_name: string; tdvsp_date?: string; tdvsp_summary?: string;
       "tdvsp_Account@odata.bind"?: string; "tdvsp_Project@odata.bind"?: string;
     } = {
-      tdvsp_name: formData.tdvsp_name,
+      tdvsp_name: formData.tdvsp_name.trim(),
     };
     if (formData.tdvsp_date) {
       payload.tdvsp_date = formData.tdvsp_date;

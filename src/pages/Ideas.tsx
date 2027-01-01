@@ -253,7 +253,7 @@ export const Ideas: React.FC = () => {
       tdvsp_name: string; tdvsp_description?: string; tdvsp_category?: IdeaCategory; tdvsp_priority?: TaskPriority;
       "tdvsp_Account@odata.bind"?: string; "tdvsp_Contact@odata.bind"?: string; "tdvsp_Project@odata.bind"?: string;
     } = {
-      tdvsp_name: formData.tdvsp_name, tdvsp_description: formData.tdvsp_description || undefined, tdvsp_category: formData.tdvsp_category || undefined, tdvsp_priority: formData.tdvsp_priority || undefined,
+      tdvsp_name: formData.tdvsp_name.trim(), tdvsp_description: formData.tdvsp_description || undefined, tdvsp_category: formData.tdvsp_category || undefined, tdvsp_priority: formData.tdvsp_priority || undefined,
     };
     if (formData.accountId) payload["tdvsp_Account@odata.bind"] = `/accounts(${formData.accountId})`;
     if (formData.contactId) payload["tdvsp_Contact@odata.bind"] = `/contacts(${formData.contactId})`;

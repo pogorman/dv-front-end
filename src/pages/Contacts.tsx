@@ -241,8 +241,8 @@ export const Contacts: React.FC = () => {
       jobtitle: string;
       "parentcustomerid_account@odata.bind"?: string;
     } = {
-      firstname: formData.firstname,
-      lastname: formData.lastname,
+      firstname: formData.firstname.trim(),
+      lastname: formData.lastname.trim(),
       emailaddress1: formData.emailaddress1,
       telephone1: formData.telephone1,
       jobtitle: formData.jobtitle,

@@ -202,6 +202,8 @@ interface PageCase {
   notEnough: () => void;
   /** Fill in what the New form insists on */
   fillNew: () => void;
+  /** Type each name again, with spaces before and after it. What is sent must stay the same. */
+  padNames: () => void;
   /** Something fillNew typed, to find again in the form */
   typed: string;
   /** What Dataverse is then sent */
@@ -240,6 +242,7 @@ const cases: PageCase[] = [
       typeInto(inNewForm().getByPlaceholderText("What needs to be done?"), "Draft the agenda");
       typeInto(dateBox(), "2027-03-15");
     },
+    padNames: () => typeInto(inNewForm().getByPlaceholderText("What needs to be done?"), "  Draft the agenda   "),
     typed: "Draft the agenda",
     created: { tdvsp_name: "Draft the agenda", tdvsp_date: "2027-03-15" },
     createdMessage: "Task created",
@@ -274,6 +277,7 @@ const cases: PageCase[] = [
       typeInto(inNewForm().getByPlaceholderText("What needs to be done?"), "Book the flights");
       typeInto(dateBox(), "2027-03-15");
     },
+    padNames: () => typeInto(inNewForm().getByPlaceholderText("What needs to be done?"), "  Book the flights   "),
     typed: "Book the flights",
     created: { tdvsp_name: "Book the flights", tdvsp_date: "2027-03-15", tdvsp_tasktype: 468510000 },
     createdMessage: "Task created",
@@ -304,6 +308,7 @@ const cases: PageCase[] = [
     create: vi.mocked(service.createIdea),
     notEnough: () => typeInto(inNewForm().getByPlaceholderText("Brief title for this idea"), "   "),
     fillNew: () => typeInto(inNewForm().getByPlaceholderText("Brief title for this idea"), "Voice notes to tasks"),
+    padNames: () => typeInto(inNewForm().getByPlaceholderText("Brief title for this idea"), "  Voice notes to tasks   "),
     typed: "Voice notes to tasks",
     created: { tdvsp_name: "Voice notes to tasks" },
     createdMessage: "Idea created",
@@ -334,6 +339,7 @@ const cases: PageCase[] = [
     create: vi.mocked(service.createMeetingSummary),
     notEnough: () => typeInto(inNewForm().getByPlaceholderText("Meeting title or name"), "   "),
     fillNew: () => typeInto(inNewForm().getByPlaceholderText("Meeting title or name"), "Design session"),
+    padNames: () => typeInto(inNewForm().getByPlaceholderText("Meeting title or name"), "  Design session   "),
     typed: "Design session",
     created: { tdvsp_name: "Design session" },
     createdMessage: "Meeting summary created",
@@ -365,6 +371,7 @@ const cases: PageCase[] = [
     // The only field is the name, and spaces are not a name
     notEnough: () => typeInto(inNewForm().getByLabelText(/^Account Name/), "   "),
     fillNew: () => typeInto(inNewForm().getByLabelText(/^Account Name/), "Tailspin Toys"),
+    padNames: () => typeInto(inNewForm().getByLabelText(/^Account Name/), "  Tailspin Toys   "),
     typed: "Tailspin Toys",
     created: { name: "Tailspin Toys" },
     createdMessage: "Account created",
@@ -399,6 +406,10 @@ const cases: PageCase[] = [
       typeInto(inNewForm().getByLabelText(/^First Name/), "Dee");
       typeInto(inNewForm().getByLabelText(/^Last Name/), "Park");
     },
+    padNames: () => {
+      typeInto(inNewForm().getByLabelText(/^First Name/), "  Dee ");
+      typeInto(inNewForm().getByLabelText(/^Last Name/), " Park   ");
+    },
     typed: "Park",
     created: { firstname: "Dee", lastname: "Park", emailaddress1: "", telephone1: "", jobtitle: "" },
     createdMessage: "Contact created",
@@ -429,6 +440,7 @@ const cases: PageCase[] = [
     create: vi.mocked(service.createProject),
     notEnough: () => typeInto(inNewForm().getByPlaceholderText("Project name"), "   "),
     fillNew: () => typeInto(inNewForm().getByPlaceholderText("Project name"), "Field service pilot"),
+    padNames: () => typeInto(inNewForm().getByPlaceholderText("Project name"), "  Field service pilot   "),
     typed: "Field service pilot",
     created: { tdvsp_name: "Field service pilot" },
     createdMessage: "Project created",
@@ -462,6 +474,7 @@ const cases: PageCase[] = [
       typeInto(inNewForm().getByPlaceholderText("Brief title for this impact"), "Faster month end");
       typeInto(dateBox(), "2027-03-15");
     },
+    padNames: () => typeInto(inNewForm().getByPlaceholderText("Brief title for this impact"), "  Faster month end   "),
     typed: "Faster month end",
     created: { tdvsp_name: "Faster month end", tdvsp_description: "", tdvsp_date: "2027-03-15" },
     createdMessage: "Impact created",
@@ -616,6 +629,17 @@ describe.each(cases)("$page page", (c) => {
     expect(await screen.findByText(c.createdMessage)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument());
     await waitFor(() => expect(c.getList.mock.calls.length).toBeGreaterThan(loadsBefore));
+  });
+
+  it("leaves out spaces typed before or after a name", async () => {
+    renderPage(c);
+    fireEvent.click(await screen.findByRole("button", { name: c.newButton }));
+    c.fillNew();
+    c.padNames();
+    fireEvent.click(inNewForm().getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(c.create).toHaveBeenCalledTimes(1));
+    expect(c.create).toHaveBeenCalledWith(c.created);
   });
 
   it("says so when the record can't be created, and keeps the form open with what was typed", async () => {

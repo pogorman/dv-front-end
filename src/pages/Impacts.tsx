@@ -259,7 +259,7 @@ export const Impacts: React.FC = () => {
       tdvsp_date: string;
       "tdvsp_Customer@odata.bind"?: string;
     } = {
-      tdvsp_name: formData.tdvsp_name,
+      tdvsp_name: formData.tdvsp_name.trim(),
       tdvsp_description: formData.tdvsp_description,
       tdvsp_date: formData.tdvsp_date,
     };

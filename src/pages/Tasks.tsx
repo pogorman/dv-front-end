@@ -265,7 +265,7 @@ export const Tasks: React.FC = () => {
       tdvsp_tasktype?: number;
       "tdvsp_Customer@odata.bind"?: string;
     } = {
-      tdvsp_name: formData.tdvsp_name,
+      tdvsp_name: formData.tdvsp_name.trim(),
       tdvsp_date: formData.tdvsp_date,
       tdvsp_description: formData.tdvsp_description || undefined,
       tdvsp_taskstatus: formData.tdvsp_taskstatus ? Number(formData.tdvsp_taskstatus) : undefined,

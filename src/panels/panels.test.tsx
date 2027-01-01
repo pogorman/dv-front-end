@@ -1211,6 +1211,8 @@ interface AddCase {
   /** What is sent when only the required fields are filled in. Today is 5 March 2027. */
   fillLeast: (form: HTMLElement) => void;
   sentLeast: object;
+  /** The same as fillLeast, with spaces before and after each name. What is sent must stay the same. */
+  fillPadded: (form: HTMLElement) => void;
   added: string;
   failed: string;
 }
@@ -1252,6 +1254,10 @@ const adds: AddCase[] = [
       jobtitle: "",
       "parentcustomerid_account@odata.bind": "/accounts(acc-fabrikam)",
     },
+    fillPadded: (form) => {
+      typeIn(form, /^First Name/, "  Priya ");
+      typeIn(form, /^Last Name/, " Nair   ");
+    },
     added: "Contact added",
     failed: "Failed to add contact",
   },
@@ -1282,6 +1288,7 @@ const adds: AddCase[] = [
       tdvsp_date: "2027-03-05",
       "tdvsp_Customer@odata.bind": "/accounts(acc-fabrikam)",
     },
+    fillPadded: (form) => typeIn(form, /^Name/, "  Chase the signature   "),
     added: "Task added",
     failed: "Failed to add task",
   },
@@ -1304,6 +1311,7 @@ const adds: AddCase[] = [
     },
     fillLeast: (form) => typeIn(form, /^Name/, "Invoice matching flow"),
     sentLeast: { tdvsp_name: "Invoice matching flow", "tdvsp_Account@odata.bind": "/accounts(acc-fabrikam)" },
+    fillPadded: (form) => typeIn(form, /^Name/, "  Invoice matching flow   "),
     added: "Idea added",
     failed: "Failed to add idea",
   },
@@ -1331,6 +1339,7 @@ const adds: AddCase[] = [
       tdvsp_date: "2027-03-05",
       "tdvsp_Customer@odata.bind": "/accounts(acc-fabrikam)",
     },
+    fillPadded: (form) => typeIn(form, /^Name/, "  Saved the renewal   "),
     added: "Impact added",
     failed: "Failed to add impact",
   },
@@ -1353,6 +1362,7 @@ const adds: AddCase[] = [
     },
     fillLeast: (form) => typeIn(form, /^Name/, "Kickoff"),
     sentLeast: { tdvsp_name: "Kickoff", "tdvsp_Account@odata.bind": "/accounts(acc-fabrikam)" },
+    fillPadded: (form) => typeIn(form, /^Name/, "  Kickoff   "),
     added: "Meeting summary added",
     failed: "Failed to add meeting summary",
   },
@@ -1414,6 +1424,16 @@ describe.each(adds)("adding a $what from the account panel", (a) => {
     fireEvent.click(saveButton(form));
 
     await waitFor(() => expect(a.create).toHaveBeenCalledWith(a.sentLeast));
+  });
+
+  it("leaves out spaces typed before or after a name", async () => {
+    const form = await openForm();
+
+    a.fillPadded(form);
+    fireEvent.click(saveButton(form));
+
+    await waitFor(() => expect(a.create).toHaveBeenCalledTimes(1));
+    expect(a.create).toHaveBeenCalledWith(a.sentLeast);
   });
 
   it("says so when it can't be added, and keeps the form open with what was typed", async () => {
