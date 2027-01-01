@@ -967,7 +967,7 @@ def build_pdf():
                 "Vitest and Testing Library run the tests. The first ones covered the "
                 "helpers that already existed (dates, the parking lot, status and priority "
                 "names). Every later round wrote its test first and watched it fail. There "
-                "were 94 tests at the end of this phase, 123 after Phase 19, and 588 after Phase 20.",
+                "were 94 tests at the end of this phase, 123 after Phase 19, and 595 after Phase 20.",
                 "npm run deploy:portal replaced the list of copy commands. It tests, "
                 "builds, checks that the build is fit to be served from /work, and only "
                 "then touches the portal repo.",
@@ -1217,7 +1217,8 @@ def build_pdf():
         "without them, and fixes for what those tests found.",
         [
             ("Prompt pattern:", (
-                "\"start on the tests.\" Then: \"fix the impacts date and the notes findings.\""
+                "\"start on the tests.\" Then: \"fix the impacts date and the notes findings.\" "
+                "Then: \"fix the spaces-only name and the empty attachment.\""
             )),
             ("What was added:", (
                 "453 tests in eight files, which took the total from 123 to 576. One file "
@@ -1262,7 +1263,7 @@ def build_pdf():
                 "date required. Notes that can't be loaded say so, with Try again. A failed "
                 "download says so. The X has a name. A deactivated record's notes can be read "
                 "and downloaded, but not added or deleted. The spaces-only name was not asked "
-                "for and was left alone. That made 588 tests in 28 files."
+                "for and was left alone at first. That made 588 tests in 28 files."
             )),
             ("Tests that failed only on a busy machine.", (
                 "Running the new tests showed older panel tests failing now and then: a "
@@ -1289,6 +1290,14 @@ def build_pdf():
                 "deactivated task showed its note with nothing to add or delete one with. The "
                 "message for notes that can't be loaded was checked on a local copy, by "
                 "making the notes request fail."
+            )),
+            ("The sixth, and one more, later that day.", (
+                "Spaces are no longer taken for a name by the New Account form or by the Add "
+                "forms in the account panel. And a note's file that comes back with no "
+                "content now says so; before, clicking it did nothing. Seven more tests made "
+                "595. Deployed, and the two forms checked on the live site. That check showed "
+                "something else: a name is saved as it was typed, so spaces in front of it "
+                "are saved too. Left alone."
             )),
         ],
     )

@@ -538,7 +538,7 @@ Reusable notes component used by Accounts, Action Items, Ideas, and Projects.
 - Delete notes (permanent, not a deactivation)
 - Loading spinner and empty state ("No notes yet")
 - A failed load is not an empty state: with nothing to show it renders `LoadFailed` ("The notes couldn't be loaded", Try again); with earlier notes still on screen it keeps them and renders `RefreshFailed` above them
-- A failed download raises a "Couldn't download the file" toast
+- A failed download raises a "Couldn't download the file" toast, and so does a file that comes back with no content
 - With `readOnly`, notes can be read and their files downloaded, but not added or deleted. The four panels that show notes pass `readOnly={inactive}`
 
 ### 7.5 ThemeContext (`context/ThemeContext.tsx`)
@@ -1490,7 +1490,7 @@ npm run deploy:portal  # Test, build, check, and copy the build into the portal 
 
 ### Tests
 
-Tests run on Vitest with Testing Library, in jsdom. `npm test` runs them once: 588 tests in 28 files as of 1 January 2027.
+Tests run on Vitest with Testing Library, in jsdom. `npm test` runs them once: 595 tests in 28 files as of 1 January 2027.
 
 - **Covered:** the data layer (`dataverseService`, `listCache`, `copilotService`), the hooks (`useList`, `useRecord`, `useRecordState`), the shell (`AppShell`), the chat launcher (`CopilotChat`), the Deactivated page, the helpers in `utils/`, and the deploy checks (`scripts/portal-build.ts`)
 - **Added on 1 January 2027:** the eight list pages (`pages/listPages.test.tsx` runs the same sixteen checks against each, with `Tasks.test.tsx` and `Personal.test.tsx` for what only those pages do), the board (`MyBoard.test.tsx`), the side panel and its self-saving fields (`RecordPanel.test.tsx`), notes (`NotesTimeline.test.tsx`), the New Impact form (`Impacts.test.tsx`), the seven record panels and the Add forms in the account panel (`panels/panels.test.tsx`), and the command bar (`CommandBar.test.tsx`)
