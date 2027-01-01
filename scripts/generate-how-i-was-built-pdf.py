@@ -967,7 +967,7 @@ def build_pdf():
                 "Vitest and Testing Library run the tests. The first ones covered the "
                 "helpers that already existed (dates, the parking lot, status and priority "
                 "names). Every later round wrote its test first and watched it fail. There "
-                "were 94 tests at the end of this phase, 123 after Phase 19, and 608 after Phase 20.",
+                "were 94 tests at the end of this phase, 123 after Phase 19, and 614 after Phase 20.",
                 "npm run deploy:portal replaced the list of copy commands. It tests, "
                 "builds, checks that the build is fit to be served from /work, and only "
                 "then touches the portal repo.",
@@ -1219,7 +1219,8 @@ def build_pdf():
             ("Prompt pattern:", (
                 "\"start on the tests.\" Then: \"fix the impacts date and the notes findings.\" "
                 "Then: \"fix the spaces-only name and the empty attachment.\" "
-                "Then: \"trim the names before saving.\""
+                "Then: \"trim the names before saving.\" "
+                "Then: \"trim the email, phone and job title too.\""
             )),
             ("What was added:", (
                 "453 tests in eight files, which took the total from 123 to 576. One file "
@@ -1307,6 +1308,15 @@ def build_pdf():
                 "did. Thirteen more tests, one for each form, made 608. Deployed, and "
                 "checked on the live site: an account and a task typed with three spaces on "
                 "each side went into Dataverse without them."
+            )),
+            ("And the rest of a contact.", (
+                "New Contact and Add Contact now leave the spaces out of the phone and the "
+                "job title as well, and out of the email. The email needed no fix in a "
+                "browser: its box is an email box, which drops the spaces by itself, so its "
+                "two tests passed before anything was changed. They were made to fail by "
+                "turning the box into a plain text box, and passed again with the trim "
+                "alone. Six more tests made 614. Deployed, and both forms checked on the "
+                "live site."
             )),
         ],
     )
