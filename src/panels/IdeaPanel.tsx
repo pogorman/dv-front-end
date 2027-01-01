@@ -161,6 +161,7 @@ export const IdeaPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
               entityId={id}
               odataBindKey="objectid_tdvsp_idea@odata.bind"
               entitySetPath="/tdvsp_ideas"
+              readOnly={inactive}
             />
           </PanelSection>
         </>

@@ -345,7 +345,9 @@ def build_pdf():
         "that load once, a way to restore deactivated records, a sidebar that fits a "
         "phone, and a chat with no secret in it. Phase 18 found out why the chat's agent "
         "said there were no tasks, and gave it instructions. Phase 19 closed the agent to "
-        "anyone who has not signed in, and made it hold a conversation."
+        "anyone who has not signed in, and made it hold a conversation. Phase 20 wrote tests "
+        "for the pages, panels and board that had none, checked them by breaking the code "
+        "they guard, one line at a time, and fixed what they found."
     )
 
     # ====================================================================
@@ -965,7 +967,7 @@ def build_pdf():
                 "Vitest and Testing Library run the tests. The first ones covered the "
                 "helpers that already existed (dates, the parking lot, status and priority "
                 "names). Every later round wrote its test first and watched it fail. There "
-                "were 94 tests at the end of this phase, and 123 after Phase 19.",
+                "were 94 tests at the end of this phase, 123 after Phase 19, and 588 after Phase 20.",
                 "npm run deploy:portal replaced the list of copy commands. It tests, "
                 "builds, checks that the build is fit to be served from /work, and only "
                 "then touches the portal repo.",
@@ -1205,6 +1207,81 @@ def build_pdf():
                 '"Hello, I\'m your My Work assistant", and three lines in the '
                 "instructions keep the answers short. The same conversation was run "
                 "again to check."
+            )),
+        ],
+    )
+
+    pdf.phase_box(
+        20, "Tests for the Rest",
+        "1 January 2027: tests for the parts of the app the earlier rounds had left "
+        "without them, and fixes for what those tests found.",
+        [
+            ("Prompt pattern:", (
+                "\"start on the tests.\" Then: \"fix the impacts date and the notes findings.\""
+            )),
+            ("What was added:", (
+                "453 tests in eight files, which took the total from 123 to 576. One file "
+                "runs the same sixteen checks against each of the eight list pages, and "
+                "another runs the same ten against each of the seven panels. The rest "
+                "cover what only one page or panel does: the board's columns, "
+                "drag-and-drop, Add task and the parking lot; each panel's own fields; the "
+                "Add forms in the account panel; notes; the self-saving fields; the "
+                "command bar."
+            )),
+            ("A test written after the code passes the first time,", (
+                "and a test nobody has seen fail proves nothing. So these were checked the "
+                "other way round. The code was broken on purpose, one line at a time (a "
+                "save that sends nothing, a filter that is ignored, a message that is not "
+                "shown), and the tests were run against each break: 537 breaks in all."
+            )),
+            ("Three breaks got past the tests,", (
+                "and the three tests were fixed. Two are worth remembering. One checked that "
+                "the \"Are you sure?\" question closes after a deactivate fails. In the test "
+                "DOM that dialog was marked hidden (why is below), so the check found no "
+                "dialog whether it had closed or not. It now looks for the dialog's title. "
+                "The other checked that every box in a deactivated record's panel is "
+                "read-only, and never looked at the date boxes, because the test library does "
+                "not count a date box as a text box."
+            )),
+            ("The first run of breaks edited the working files,", (
+                "and stopping it part-way left one line deleted in the Tasks page. It was "
+                "found and put back. Every later run broke a scratch copy of the source "
+                "instead, several copies at a time."
+            )),
+            ("What the tests found in the app:", (
+                "the New Impact form marked its date as required but let it be saved blank; "
+                "notes that failed to load showed \"No notes yet\"; a file that failed to "
+                "download said nothing; the X that takes a chosen file off a note had no name "
+                "for a screen reader; a deactivated record's panel still let notes be added "
+                "and deleted; and a name of only spaces is accepted by the New Account form "
+                "and by the Add forms in the account panel."
+            )),
+            ("Five of the six were fixed,", (
+                "each starting as a test that failed. A New Impact saved with no date is "
+                "dated today, as a New Task already was, and the form no longer calls the "
+                "date required. Notes that can't be loaded say so, with Try again. A failed "
+                "download says so. The X has a name. A deactivated record's notes can be read "
+                "and downloaded, but not added or deleted. The spaces-only name was not asked "
+                "for and was left alone. That made 588 tests in 28 files."
+            )),
+            ("Tests that failed only on a busy machine.", (
+                "Running the new tests showed older panel tests failing now and then: a "
+                "different handful each run, and only while the machine was busy with other "
+                "work. A copy of the tests from before the change failed the same way, so the "
+                "new tests were not the cause. The page, saved at the moment of a failure, "
+                "showed why. A dialog that opens straight after another one can be left "
+                "marked hidden in the test DOM, because a test clicks faster than the dialog "
+                "library's focus handling runs, and the tests looked for buttons by the role "
+                "a screen reader would see. The panel tests now find a dialog by its label "
+                "and look at hidden elements too. Before, every run of the whole suite on the "
+                "busy machine failed somewhere; after, four runs in a row passed. In a "
+                "browser the dialog on top was not hidden, so this was the tests and not the "
+                "app."
+            )),
+            ("The breaks were run again.", (
+                "A test that fails now and then can \"catch\" a break by accident. So the 253 "
+                "breaks that the panel tests judge were run again against the steadied tests, "
+                "and all 253 were caught again."
             )),
         ],
     )
@@ -1450,6 +1527,23 @@ def build_pdf():
         "could each start with a failing test. The same work in the other order would have "
         "been checked by hand.",
         bold_lead="Move the build tool first."
+    )
+
+    pdf.numbered_item(
+        19,
+        "Written first, a test fails before the code exists, and that failure shows it "
+        "can. Written afterwards, it passes at once. Breaking the code one line at a time "
+        "stood in for that first failure, and found three things the tests would have let "
+        "through.",
+        bold_lead="A test for code that already exists has to be made to fail."
+    )
+    pdf.numbered_item(
+        20,
+        "Running it again until it passes hides what it has to say. These failed only "
+        "while the machine was busy, which pointed at timing, and the page saved at "
+        "the moment of a failure showed what the timing did. It also put every "
+        "earlier \"caught\" from those tests in doubt, so the breaks were run again.",
+        bold_lead="A test that fails only sometimes is telling you something."
     )
 
     # ====================================================================

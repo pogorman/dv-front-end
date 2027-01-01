@@ -529,13 +529,17 @@ Reusable notes component used by Accounts, Action Items, Ideas, and Projects.
 | `entityId` | `string` | The GUID of the parent record |
 | `odataBindKey` | `string` | `"objectid_account@odata.bind"` |
 | `entitySetPath` | `string` | `"/accounts"` |
+| `readOnly` | `boolean` (optional) | `true` for a deactivated record: no box for a new note, and no Delete on a note |
 
 **Features:**
 - Lists notes for the entity in reverse-chronological order (max 50)
 - Add notes with optional file attachments (stored as base64 in Dataverse `annotations`)
 - Download attached files (base64 → Blob → download link)
 - Delete notes (permanent, not a deactivation)
-- Loading spinner and empty state
+- Loading spinner and empty state ("No notes yet")
+- A failed load is not an empty state: with nothing to show it renders `LoadFailed` ("The notes couldn't be loaded", Try again); with earlier notes still on screen it keeps them and renders `RefreshFailed` above them
+- A failed download raises a "Couldn't download the file" toast
+- With `readOnly`, notes can be read and their files downloaded, but not added or deleted. The four panels that show notes pass `readOnly={inactive}`
 
 ### 7.5 ThemeContext (`context/ThemeContext.tsx`)
 
@@ -909,7 +913,7 @@ Tracking business impacts.
 
 **Side Panel:** Name, Date (required), Account, Description (no notes timeline)
 
-**New form** ("New Impact"): Name (required), Description (textarea), Date (required), Account (dropdown)
+**New form** ("New Impact"): Name (required), Description (textarea), Date (a blank date means today, as in New Task), Account (dropdown)
 
 ### 8.9 Meeting Summaries (`pages/MeetingSummaries.tsx`, `panels/MeetingPanel.tsx`)
 
@@ -1337,6 +1341,8 @@ Notes are available on **Accounts**, **Action Items**, **Ideas**, and **Projects
 - Click **Attach** to add a file (stored as base64 in Dataverse)
 - Click an **attached file** to download it
 - Click the **X** on a note to delete it permanently
+- If the notes can't be loaded, the panel says so and offers **Try again**
+- A deactivated record's notes can be read and downloaded, but not added or deleted, until the record is restored
 
 ### Theme Toggle
 
@@ -1484,10 +1490,11 @@ npm run deploy:portal  # Test, build, check, and copy the build into the portal 
 
 ### Tests
 
-Tests run on Vitest with Testing Library, in jsdom. `npm test` runs them once: 123 tests in 19 files as of 1 January 2027.
+Tests run on Vitest with Testing Library, in jsdom. `npm test` runs them once: 588 tests in 28 files as of 1 January 2027.
 
 - **Covered:** the data layer (`dataverseService`, `listCache`, `copilotService`), the hooks (`useList`, `useRecord`, `useRecordState`), the shell (`AppShell`), the chat launcher (`CopilotChat`), the Deactivated page, the helpers in `utils/`, and the deploy checks (`scripts/portal-build.ts`)
-- **Not covered yet:** the list pages, the side panels, the board, and the command bar have no tests of their own
+- **Added on 1 January 2027:** the eight list pages (`pages/listPages.test.tsx` runs the same sixteen checks against each, with `Tasks.test.tsx` and `Personal.test.tsx` for what only those pages do), the board (`MyBoard.test.tsx`), the side panel and its self-saving fields (`RecordPanel.test.tsx`), notes (`NotesTimeline.test.tsx`), the New Impact form (`Impacts.test.tsx`), the seven record panels and the Add forms in the account panel (`panels/panels.test.tsx`), and the command bar (`CommandBar.test.tsx`)
+- **Not covered yet:** Home and its Insights tab, the sign-in page, and the conversation itself (`CopilotChatBody`, which the tests replace with a stand-in)
 - **Not checked against live data:** reading past the first page of 500 rows. The environment holds too few records, so paging is covered by tests only
 
 Conventions:
@@ -1496,6 +1503,11 @@ Conventions:
 - Call `resetLists()` from `listCache.ts` before a test that touches the shared lists
 - Call `mockScreen(isNarrow)` from `src/test/matchMedia.ts` before rendering anything that asks about screen width. jsdom has no `matchMedia`
 - Mock `./CopilotChatBody` instead of loading Web Chat in a test
+- A test written for code that already exists passes the first time. Break the line it guards and see it fail before trusting it
+- Give `document.defaultView` a `ResizeObserver` stand-in before rendering a deactivated record's panel. Its warning is a Fluent `MessageBar`, which needs one
+- On the board, find a card's name or a parked tile's name by the role `button`, not `link`
+- A date box has no `textbox` role, so `getAllByRole("textbox")` leaves the date fields out. Select `input, textarea` when every field has to be checked
+- Do not let a test depend on whether a dialog or drawer is `aria-hidden`. In the test DOM, one that opens straight after another (a dialog over the side panel, a panel reopened after Back, a form reopened after Cancel) can be left marked `aria-hidden`: the test clicks faster than Fluent's deferred focus handling, and which of the two is hidden depends on how busy the machine is. It was not seen in a browser (checked 1 January 2027, with the Deactivate question over the panel, and with a New dialog left open by a failed save: the dialog on top was not hidden). `panels.test.tsx` therefore sets `configure({ defaultHidden: true })` and finds a dialog or drawer with `findModal(name)`, by its label or title. Elsewhere, check that a dialog has closed by its title text (`queryByText`) or with `queryByRole("dialog", { hidden: true })` and no name: `queryByRole("dialog", { name })` finds nothing for a hidden dialog whether it has closed or not
 
 ---
 

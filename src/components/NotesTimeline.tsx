@@ -24,6 +24,7 @@ import {
 import { formatDate } from "../utils/formatDate";
 import { safeNoteHtml } from "../utils/safeNoteHtml";
 import { useNotification } from "../context/NotificationContext";
+import { LoadFailed, RefreshFailed } from "./LoadFailed";
 
 const useStyles = makeStyles({
   container: {
@@ -117,6 +118,8 @@ interface NotesTimelineProps {
   entityId: string;
   odataBindKey: string; // e.g. "objectid_account@odata.bind"
   entitySetPath: string; // e.g. "/accounts"
+  /** True for a deactivated record: its notes can be read and downloaded, but not added or deleted */
+  readOnly?: boolean;
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -136,6 +139,7 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
   entityId,
   odataBindKey,
   entitySetPath,
+  readOnly = false,
 }) => {
   const styles = useStyles();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -143,6 +147,7 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
 
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -153,8 +158,10 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
     try {
       const data = await getAnnotations(entityId);
       setAnnotations(data);
+      setFailed(false);
     } catch (err) {
       console.error("Failed to load notes:", err);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -229,6 +236,7 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
       }
     } catch (err) {
       console.error("Failed to download attachment:", err);
+      notify("Couldn't download the file", "Try again.", "error");
     }
   };
 
@@ -250,92 +258,102 @@ export const NotesTimeline: React.FC<NotesTimelineProps> = ({
       <div className={styles.notesList}>
         {loading ? (
           <Spinner size="small" />
+        ) : failed && annotations.length === 0 ? (
+          <LoadFailed what="notes" onRetry={loadAnnotations} />
         ) : annotations.length === 0 ? (
           <Caption1 className={styles.emptyState}>No notes yet</Caption1>
         ) : (
-          annotations.map((note) => (
-            <div key={note.annotationid} className={styles.noteItem}>
-              <div className={styles.noteHeader}>
-                <div className={styles.noteDate}>
-                  {note.createdon ? formatDate(note.createdon) : ""}
+          <>
+            {failed && <RefreshFailed what="notes" onRetry={loadAnnotations} />}
+            {annotations.map((note) => (
+              <div key={note.annotationid} className={styles.noteItem}>
+                <div className={styles.noteHeader}>
+                  <div className={styles.noteDate}>
+                    {note.createdon ? formatDate(note.createdon) : ""}
+                  </div>
+                  {!readOnly && (
+                    <div className={styles.noteActions}>
+                      <Tooltip content="Delete note" relationship="label">
+                        <Button
+                          appearance="subtle"
+                          size="small"
+                          icon={<Dismiss12Regular />}
+                          onClick={() => handleDelete(note.annotationid!)}
+                          style={{ minWidth: "auto", padding: "2px" }}
+                        />
+                      </Tooltip>
+                    </div>
+                  )}
                 </div>
-                <div className={styles.noteActions}>
-                  <Tooltip content="Delete note" relationship="label">
-                    <Button
-                      appearance="subtle"
-                      size="small"
-                      icon={<Dismiss12Regular />}
-                      onClick={() => handleDelete(note.annotationid!)}
-                      style={{ minWidth: "auto", padding: "2px" }}
-                    />
-                  </Tooltip>
-                </div>
-              </div>
-              <div
-                className={styles.noteBody}
-                dangerouslySetInnerHTML={{ __html: safeNoteHtml(note.notetext) }}
-              />
-              {note.isdocument && note.filename && (
                 <div
-                  className={styles.attachmentRow}
-                  onClick={() => handleDownload(note.annotationid!)}
-                >
-                  <ArrowDownload16Regular />
-                  <span>{note.filename}</span>
-                </div>
-              )}
-            </div>
-          ))
+                  className={styles.noteBody}
+                  dangerouslySetInnerHTML={{ __html: safeNoteHtml(note.notetext) }}
+                />
+                {note.isdocument && note.filename && (
+                  <div
+                    className={styles.attachmentRow}
+                    onClick={() => handleDownload(note.annotationid!)}
+                  >
+                    <ArrowDownload16Regular />
+                    <span>{note.filename}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </>
         )}
       </div>
 
-      <div className={styles.inputArea}>
-        <Textarea
-          placeholder="Add a note..."
-          value={newNote}
-          onChange={(_, d) => setNewNote(d.value)}
-          rows={2}
-          resize="vertical"
-        />
-        <div className={styles.fileInputRow}>
-          <input
-            type="file"
-            ref={fileInputRef}
-            style={{ display: "none" }}
-            onChange={handleFileChange}
+      {!readOnly && (
+        <div className={styles.inputArea}>
+          <Textarea
+            placeholder="Add a note..."
+            value={newNote}
+            onChange={(_, d) => setNewNote(d.value)}
+            rows={2}
+            resize="vertical"
           />
-          <Button
-            appearance="subtle"
-            size="small"
-            icon={<Attach16Regular />}
-            onClick={handleFileSelect}
-          >
-            Attach
-          </Button>
-          {selectedFile && (
-            <div className={styles.selectedFile}>
-              <span>{selectedFile.name}</span>
-              <Button
-                appearance="subtle"
-                size="small"
-                icon={<Dismiss12Regular />}
-                onClick={() => setSelectedFile(null)}
-                style={{ minWidth: "auto", padding: "2px" }}
-              />
-            </div>
-          )}
+          <div className={styles.fileInputRow}>
+            <input
+              type="file"
+              ref={fileInputRef}
+              style={{ display: "none" }}
+              onChange={handleFileChange}
+            />
+            <Button
+              appearance="subtle"
+              size="small"
+              icon={<Attach16Regular />}
+              onClick={handleFileSelect}
+            >
+              Attach
+            </Button>
+            {selectedFile && (
+              <div className={styles.selectedFile}>
+                <span>{selectedFile.name}</span>
+                <Button
+                  appearance="subtle"
+                  size="small"
+                  icon={<Dismiss12Regular />}
+                  aria-label={`Remove ${selectedFile.name}`}
+                  onClick={() => setSelectedFile(null)}
+                  style={{ minWidth: "auto", padding: "2px" }}
+                />
+              </div>
+            )}
+          </div>
+          <div className={styles.buttonRow}>
+            <Button
+              appearance="primary"
+              size="small"
+              onClick={handleAddNote}
+              disabled={(!newNote.trim() && !selectedFile) || submitting}
+            >
+              {submitting ? "Adding..." : "Add Note"}
+            </Button>
+          </div>
         </div>
-        <div className={styles.buttonRow}>
-          <Button
-            appearance="primary"
-            size="small"
-            onClick={handleAddNote}
-            disabled={(!newNote.trim() && !selectedFile) || submitting}
-          >
-            {submitting ? "Adding..." : "Add Note"}
-          </Button>
-        </div>
-      </div>
+      )}
     </div>
   );
 };

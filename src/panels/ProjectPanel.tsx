@@ -97,6 +97,7 @@ export const ProjectPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
               entityId={id}
               odataBindKey="objectid_tdvsp_project@odata.bind"
               entitySetPath="/tdvsp_projects"
+              readOnly={inactive}
             />
           </PanelSection>
         </>

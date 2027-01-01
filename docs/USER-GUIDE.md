@@ -264,7 +264,7 @@ Project tracking linked to accounts. The side panel shows the project's details 
 
 ### Impacts
 
-Track business impacts with date and account association. The side panel shows the details; impacts have no notes.
+Track business impacts with date and account association. A new impact saved without a date is dated today. The side panel shows the details; impacts have no notes.
 
 ### Meeting Summaries
 
@@ -281,6 +281,10 @@ Notes are available on **accounts**, **action items**, **ideas**, and **projects
 3. Click **Attach** to add a file (stored as base64 in Dataverse)
 4. Click the file name under a note to download the file
 5. Click the **X** on a note (**Delete note**) to permanently remove it. You are not asked to confirm, and it can't be undone.
+
+If the notes can't be loaded, the panel says so and offers **Try again**. It does not show "No notes yet" unless there really are none.
+
+A deactivated record's notes can still be read, and their files downloaded. Notes can't be added or deleted until the record is restored.
 
 ---
 

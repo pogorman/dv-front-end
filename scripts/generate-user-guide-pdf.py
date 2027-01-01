@@ -788,8 +788,9 @@ def build_pdf():
 
     pdf.subsection_title("Impacts")
     pdf.body_text(
-        "Track business impacts with date and account association. The side panel shows the "
-        "details; impacts have no notes."
+        "Track business impacts with date and account association. A new impact saved "
+        "without a date is dated today. The side panel shows the details; impacts have no "
+        "notes."
     )
 
     pdf.subsection_title("Meeting Summaries")
@@ -816,6 +817,14 @@ def build_pdf():
         5,
         "Click the X on a note (Delete note) to permanently remove it. You are not asked to "
         "confirm, and it can't be undone."
+    )
+    pdf.body_text(
+        "If the notes can't be loaded, the panel says so and offers Try again. It does not "
+        'show "No notes yet" unless there really are none.'
+    )
+    pdf.body_text(
+        "A deactivated record's notes can still be read, and their files downloaded. Notes "
+        "can't be added or deleted until the record is restored."
     )
 
     # ====================================================================

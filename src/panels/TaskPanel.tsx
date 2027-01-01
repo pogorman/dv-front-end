@@ -158,6 +158,7 @@ export const TaskPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
               entityId={id}
               odataBindKey="objectid_tdvsp_actionitem@odata.bind"
               entitySetPath="/tdvsp_actionitems"
+              readOnly={inactive}
             />
           </PanelSection>
         </>

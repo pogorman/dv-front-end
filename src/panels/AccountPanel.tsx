@@ -856,7 +856,7 @@ export const AccountPanel: React.FC<PanelProps> = ({ id, onClose, onBack }) => {
             </div>
           </div>
           <PanelSection title="Notes">
-            <NotesTimeline entityId={id} odataBindKey="objectid_account@odata.bind" entitySetPath="/accounts" />
+            <NotesTimeline entityId={id} odataBindKey="objectid_account@odata.bind" entitySetPath="/accounts" readOnly={inactive} />
           </PanelSection>
         </>
       )}
