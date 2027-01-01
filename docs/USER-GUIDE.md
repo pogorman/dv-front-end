@@ -20,13 +20,15 @@
 
 The **sidebar** (left) organizes pages into sections. Click the arrow at the top to collapse it, and the menu icon to open it again. The current page is highlighted in blue.
 
+**On a phone** the sidebar starts closed, showing only its icons. Tap the menu icon to open it over the page. It closes by itself when you choose a page, and also when you tap outside it.
+
 | Section | Pages | Icon |
 |---------|-------|------|
 | **overview** | home, my board | Home, Grid |
 | **activity** | tasks, personal, ideas, meetings | CheckboxChecked, Sparkle, LightbulbFilament, PeopleTeam |
 | **core** | accounts, contacts, projects | Building, Person, Briefcase |
 | **capture** | impacts | Flash |
-| *(Bottom)* | about this site | Info |
+| *(Bottom)* | deactivated, about this site | Archive, Info |
 
 At the bottom of the sidebar you'll find your avatar, name, and a **Sign out** button.
 
@@ -143,7 +145,7 @@ The new task gets the status of that column, the task type you are filtering by 
 
 ### Deactivated Tasks
 
-Switch on **Show deactivated** to see the tasks you have deactivated, in the same six columns. They are there to look at: you cannot drag them, change them, or add tasks while the switch is on. Switch it off to go back to your active tasks.
+Switch on **Show deactivated** to see the tasks you have deactivated, in the same six columns. You cannot drag them, change them, or add tasks while the switch is on, but each card has a **Restore** button that brings the task back. Switch it off to go back to your active tasks.
 
 ---
 
@@ -197,7 +199,17 @@ Deactivating hides a record from the lists. It does not delete it.
 
 A dialog asks you to confirm. If the record was in the parking lot, it is removed from there as well.
 
-A deactivated record opens with a notice saying it can't be changed. Deactivated tasks can be seen on My Board with **Show deactivated**. There is no button in My Work to bring a record back; that is done in Dataverse.
+### Bringing a Record Back
+
+- **Straight away** -- the message that confirms the deactivation has an **Undo** link. It stays for eight seconds, and longer while your pointer is on it
+- **Later** -- open **deactivated** at the bottom of the sidebar. Every deactivated record is listed there by kind. Click **Restore** on its row
+- **After a look** -- click the record's name on that page. It opens with a notice saying it is deactivated and can't be changed, and a **Restore** button
+
+A restored record goes back to its lists exactly as it was.
+
+### If a List Won't Load
+
+If My Work can't reach your data, the page says so (for example **The tasks couldn't be loaded**) and offers **Try again**. It does not show an empty list. If the rows were already on the page, they stay, with a note above them that they couldn't be refreshed.
 
 ---
 
@@ -280,9 +292,9 @@ Use the **sun/moon toggle** in the top bar to switch between light and dark mode
 
 ## Copilot Assistant
 
-Click the **rocket icon button** (bottom-right corner) to open the AI chat panel. The assistant connects via SSO -- no additional sign-in needed. Close and reopen the panel to continue the same conversation. The chat adapts to your current theme.
+Click the **rocket icon button** (bottom-right corner) to open the AI chat panel. The first time you open it in a visit it takes a moment longer, while the chat loads. The assistant connects via SSO -- no additional sign-in needed. Close and reopen the panel to continue the same conversation. The chat adapts to your current theme, and on a phone it fits the screen.
 
-**Reset conversation:** Click the **reset button** (circular arrow icon) in the chat header to clear the current conversation and start fresh. This tears down the Direct Line connection and establishes a new one.
+**Reset conversation:** Click the **reset button** (circular arrow icon) in the chat header to end the current conversation and start a fresh one.
 
 The rocket floats over the bottom-right corner of the page. Every page leaves empty space at the bottom, so you can always scroll the last row clear of it.
 
@@ -292,6 +304,8 @@ The rocket floats over the bottom-right corner of the page. Every page leaves em
 
 - **Quick navigation:** Use the sidebar to jump between pages. Collapsed mode shows icons with tooltips. Or press **Ctrl+K** and type the name of a page.
 - **Keyboard shortcut:** **Ctrl+K** (**Cmd+K** on a Mac) opens Search or create from any page.
+- **Keyboard only:** Press **Tab** when a page opens and choose **Skip to content** to go straight past the sidebar.
+- **Undo a deactivation:** Click **Undo** on the message, or use the **deactivated** page later.
 - **New record links:** All entity pages support `?new=true` in the URL to auto-open the create dialog.
 - **Deep links:** All entity pages support `?view=<id>` in the URL to open a specific record in the side panel.
 - **Parking lot:** Park the records you keep coming back to (max 5). They stay at the top of My Board.

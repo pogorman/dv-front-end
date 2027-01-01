@@ -8,7 +8,7 @@
 
 My Work is a React single-page application built almost entirely through conversations with Claude Code. The human (O'G) provided direction, design taste, and Dataverse domain knowledge. Claude wrote the code, built the components, and iterated on the design. The result is an internal business tool that manages customer data in Microsoft Dataverse with a custom UI, dark/light theming, and an embedded Copilot Studio AI assistant.
 
-In December 2026 a newer Claude model reviewed the finished app, fixed a set of bugs, and redesigned how it looks and works. That round is Phase 16.
+In December 2026 a newer Claude model reviewed the finished app, fixed a set of bugs, and redesigned how it looks and works. That round is Phase 16. Phase 17 finished the review's remaining suggestions: a new build tool and tests, lists that load once, a way to restore deactivated records, a sidebar that fits a phone, and a chat with no secret in it.
 
 ---
 
@@ -83,7 +83,7 @@ Adding the AI assistant:
 - **Key decisions:**
   - Rocket icon as the chat trigger (matches the favicon)
   - SSO token exchange so users never see a sign-in card
-  - Direct Line secret in `.env` (build-time), exchanged for conversation token at runtime
+  - Direct Line secret in `.env` (build-time), exchanged for conversation token at runtime. Phase 17 removed the secret
 
 ### Phase 6: Notes & Attachments
 
@@ -209,7 +209,7 @@ In April 2026, My Work moved from its own Static Web App to a path on the portal
 In December 2026 a newer Claude model was asked to look at the whole app before changing anything:
 
 - **Prompt pattern:** "check out this app. it was built using an older model and i want to make it more modern and improve the ux. ... what are your top 5-10 suggestions on how to make this app better?" and then "do the bug fixes and the first five suggestions"
-- **Result:** The review read the code and used the live app, then came back with a short list of bugs and nine suggestions, biggest UX wins first. O'G chose the bug fixes and the first five suggestions. The bug fixes went out first, on their own. The five suggestions were then built together as one redesign: Home, the board, the side panel, the look, and the Ctrl+K bar. Suggestions 6 to 9 were left for a later round.
+- **Result:** The review read the code and used the live app, then came back with a short list of bugs and nine suggestions, biggest UX wins first. O'G chose the bug fixes and the first five suggestions. The bug fixes went out first, on their own. The five suggestions were then built together as one redesign: Home, the board, the side panel, the look, and the Ctrl+K bar. Suggestions 6 to 9 were left for a later round, which is Phase 17.
 - **The nine suggestions:**
   - (1) Open on what's next, not charts. Lead with overdue, due this week, top priority, and waiting on others.
   - (2) Make the board a real board. Its columns were Work, Projects, and Ideas, so dragging could not change a task's status.
@@ -253,6 +253,42 @@ In December 2026 a newer Claude model was asked to look at the whole app before 
   - The Notes heading showed twice in the side panel.
   - Deactivating a record from a list row left it in the parking lot. Every way of deactivating a record now unparks it.
 
+### Phase 17: The Last Four Suggestions
+
+On 31 December 2026, in a fresh session, the four suggestions left over from the review were built:
+
+- **Prompt pattern:** "lets continue now that i've cleared." Claude had no memory of the earlier session, so it read the project notes, found the four suggestions listed under "Not done yet", and asked which to pick up. The answer: "start working on all of them".
+- **Result:** Four rounds, each committed on its own, in an order chosen so that each made the next one easier: the foundation first, so everything after it could be written test-first; then data; then small screens and the keyboard; then the chat; then a one-command deploy.
+- **(9) Foundation:**
+  - Create React App was replaced with Vite. `index.html` moved to the top of the repo, `"homepage": "/work"` became `base: "/work/"` in `vite.config.ts`, and `process.env.PUBLIC_URL` became `import.meta.env.BASE_URL`. The dev server is pinned to port 3000, the only address sign-in is registered for, and stops if the port is taken instead of quietly moving.
+  - Vitest and Testing Library run the tests. The first ones covered the helpers that already existed (dates, the parking lot, status and priority names). Every later round wrote its test first and watched it fail. There are 92 tests.
+  - `npm run deploy:portal` replaced the list of copy commands. It tests, builds, checks that the build is fit to be served from `/work`, and only then touches the portal repo.
+- **(7) Data:**
+  - Each list is loaded once and shared by every page, the side panels, the dropdowns, and the Ctrl+K bar. Coming back to a page shows it at once; a list older than 30 seconds is refreshed behind what is showing.
+  - The 100-record cap is gone. Lists are read 500 rows at a time until there are no more.
+  - A failed load says "couldn't be loaded" with Try again. It used to look like an empty list.
+  - A deactivated record can be restored: Undo on the message, Restore at the top of its panel, or the new Deactivated page.
+- **(8) Keyboard and small screens:**
+  - Under 720px the sidebar starts closed and opens over the page, then gets out of the way when a page is chosen.
+  - "Skip to content" is the first Tab stop, the current page is marked for screen readers, and the sidebar's button has a name.
+- **(6) Chat:**
+  - The Direct Line secret is gone from the app. The chat asks the agent's own token endpoint in Copilot Studio for a conversation token.
+  - The chat code is in its own file, fetched when the rocket is first clicked. The first download went from 5.1 MB to 1.6 MB (1.29 MB to 0.43 MB compressed).
+  - The chat window fits a phone, keeps its conversation when closed, and connects in development as well as in a production build.
+- **Key decisions:**
+  - A small list cache of its own, not a data-fetching library. It is about 150 lines, adds no dependency, and its whole behavior fits in one table in the architecture doc.
+  - Restore is offered where the need shows up: on the message straight after a slip, on the record itself, and on a page for the ones found later.
+  - **The token endpoint, not a server to hide the secret.** The plan going in was a small server function that would hold the secret and hand out tokens. Before building it, Claude looked at how the agent was actually set up, and found that its token endpoint already answered without any secret. The secret in the bundle had been guarding a door that was open next to it. A server would have added a function, a key to store, and a deployment, and protected nothing more. Using the token endpoint removed the secret altogether. What protects the agent is its sign-in, which is set in Copilot Studio.
+  - The deploy script stops after the copy unless it is told to push. Publishing stays a decision.
+- **Found in the browser, after the tests passed:**
+  - In development the chat hung on "Taking longer than usual to connect". React mounts every new component twice in development. The first fix, ignoring Web Chat's request to end the connection, was not enough. Reading Web Chat's source showed the real cause: on the first unmount it stops listening, which abandons the "start conversation" call and leaves the connection stuck at "connecting". The fix (`steadyConnection`) opens the real connection once and keeps it open however often Web Chat comes and goes.
+  - The "Skip to content" link pointed at `#main-content`. This app's router owns the `#` part of the address, so following the link would have changed the page. It now moves focus itself.
+  - The avatar was cut off in the closed sidebar.
+  - A scripted change to seven pages wrote "if the load failed, show the failure message". That would have hidden rows that were already on screen whenever a refresh failed. It became "if the load failed and there is nothing to show".
+- **Checked in the running app, against live Dataverse:** moving between five pages made no requests and showed no spinner; deactivate, Undo, the Deactivated page, and Restore from the panel; a simulated outage with an empty list and with rows already showing; the shell and the chat at phone width; the skip link by keyboard; and a real question to the agent, answered with no sign-in card and no call to the old secret exchange. Test records were named "ZZ TEST" and deleted afterwards.
+- **Not checked live:** reading past the first 500 rows. The environment does not hold that many records, so paging is covered by tests only.
+- **Left for the owner:** regenerate the agent's Direct Line secrets in Copilot Studio, since the old one was public, and decide whether the agent should require sign-in for every conversation.
+
 ---
 
 ## Design Principles
@@ -260,12 +296,14 @@ In December 2026 a newer Claude model was asked to look at the whole app before 
 These emerged through building, not from a design doc:
 
 1. **Inline over navigate** -- Edit in place, create from anywhere with Ctrl+K, and open a record in a side panel over the page you are on. Minimize page transitions.
-2. **Deactivate, don't delete** -- All records set `statecode: 1` instead of being deleted. Fetch queries filter by `statecode eq 0`. Annotations are the exception (actual deletion).
+2. **Deactivate, don't delete, and offer a way back** -- All records set `statecode: 1` instead of being deleted, and can be restored in the app. Fetch queries filter by `statecode eq 0`. Annotations are the exception (actual deletion).
 3. **Lowercase navigation** -- Sidebar labels and the page title in the top bar are lowercase. Headings inside pages, buttons, and field labels are sentence case.
 4. **Borders over shadows** -- Subtle 1px borders define surfaces. No drop shadows, no floating cards.
 5. **Save feedback** -- New forms and deactivations show a spinner on the button and disable it, with a toast on success or error. The side panel shows "Saving..." and then "Saved" in its header. A failed save puts the old value back and says so.
 6. **One definition** -- Status, priority, and type names, colors, and order are defined once, in `src/utils/taskMeta.ts`. Every page reads them from there.
 7. **Color means something** -- One accent color. Any other color marks a status, a priority, or an overdue date, and the name is always shown with it.
+8. **Load once, show at once** -- A list is fetched once and shared. A page never makes you wait for something the app already has, and a failed load never looks like an empty list.
+9. **No secrets in the browser** -- Anything compiled into the app can be read by anyone who can open it.
 
 ---
 
@@ -277,6 +315,8 @@ These emerged through building, not from a design doc:
 | VS Code | Editor (via Claude Code CLI) |
 | npm | Package management |
 | React 19 | UI framework |
+| Vite | Build tool and dev server (Create React App until Phase 17) |
+| Vitest + Testing Library | Tests |
 | TypeScript | Type safety |
 | Fluent UI v9 | Component library |
 | MSAL.js | Azure AD authentication |
@@ -298,7 +338,7 @@ These emerged through building, not from a design doc:
 
 4. **localStorage features (parking lot, view preferences, filters) are per-browser.** This is fine for a single-user tool but wouldn't scale to multi-device. If needed, these could be moved to Dataverse user settings.
 
-5. **Direct Line secrets in SPAs are inherently visible.** The secret is in the JavaScript bundle. Exchanging it immediately for a conversation token limits the exposure, but it's not truly secret. Acceptable for an internal tool.
+5. **Direct Line secrets in SPAs are inherently visible.** The secret is in the JavaScript bundle. Exchanging it immediately for a conversation token limits the exposure, but it's not truly secret. This was first written off as acceptable for an internal tool. It was not: the app is served from a public address, so the secret was public. Phase 17 removed it.
 
 6. **Dark theme is harder than light theme.** Getting surface colors, borders, and text contrast right in dark mode takes more iteration than light mode. The `ogDarkTheme` tokens required comprehensive overrides.
 
@@ -317,3 +357,11 @@ These emerged through building, not from a design doc:
 13. **Check a suspected bug against the live API before fixing it.** Reading the code suggested that `/tdvsp_Projects(...)` in a lookup binding was wrong, and that a lookup could be cleared by sending `null`. Both were guesses until they were tested. A short script created throwaway records, made each call against Dataverse, and deleted the records afterwards. The capital-P path returned a 400 ("Resource not found for the segment 'tdvsp_Projects'"), the lowercase path returned a 201, and a `null` binding cleared the lookup. The fix was then a one-word change, and the "None" choice in the side panel was known to work.
 
 14. **Passing tests are not a look at the app.** About fifty component tests passed against a simulated browser before the redesign was opened in a real one. The first real look still found six problems, and those tests could not have caught most of them: text too faint to read, bars that did not draw, columns that did not fit the screen, a box that lost focus. The app was then walked through in light and dark mode, at desktop and phone width, with throwaway records that were deleted afterwards. Both kinds of check are needed, because they catch different things.
+
+15. **Look at what you are about to protect before building the protection.** The plan for the chat secret was a server function to hide it. Two read-only checks of the agent showed that its token endpoint handed out tokens with no secret at all. The right fix was to delete the secret, not to build a vault for it.
+
+16. **Cache at the list, not on the page.** Each page used to keep its own copy of its list and reload it on every visit. Seven pages, seven panels, the dropdowns, and the search bar were all loading the same seven lists. One shared copy of each made every page instant, removed a loader from every page, and gave search its results for free.
+
+17. **A library may assume it owns what you hand it.** Web Chat ends the connection it is given whenever it unmounts. That is invisible in production and fatal in development, where React mounts components twice. Reading the library's source found the cause in minutes, after guessing had produced a fix that did not work.
+
+18. **Move the build tool first.** Replacing Create React App before anything else meant the other three rounds could each start with a failing test. The same work in the other order would have been checked by hand.

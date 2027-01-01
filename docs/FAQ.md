@@ -46,15 +46,25 @@ All data is stored in Microsoft Dataverse (formerly Common Data Service). The ap
 
 Records are deactivated (statecode set to 1), not permanently deleted. They're hidden from all lists and views but still exist in Dataverse. Notes/annotations are the exception -- those are actually deleted.
 
-To deactivate a record, click the box icon at the end of its row in list view, or open the record and click **Deactivate** at the top of the side panel. On my board, click **...** on a task card and choose **Deactivate**. A dialog asks you to confirm each time.
+To deactivate a record, click the box icon at the end of its row in list view, or open the record and click **Deactivate** at the top of the side panel. On my board, click **...** on a task card and choose **Deactivate**. A dialog asks you to confirm each time. The message that follows has an **Undo** link, for eight seconds.
 
 ### Can I see or restore a deactivated record?
 
-You can see deactivated tasks: switch on **Show deactivated** on my board. They are shown for reference and can't be changed. A deactivated record of any kind opens with a notice that says it can't be changed. My Work has no button to bring a record back; reactivate it in Dataverse.
+Yes. Open **deactivated** at the bottom of the sidebar. It lists every deactivated record, grouped by kind, each with a **Restore** button. Click a name to look at the record first: it opens read-only, with **Restore** at the top of the side panel.
+
+There are two other ways back. Straight after deactivating, click **Undo** on the message. On my board, switch on **Show deactivated** and click **Restore** on a task card.
 
 ### Is there a limit to how many records I can see?
 
-Queries are capped at 100 records (`$top=100`). Pagination is not currently implemented. If you have more than 100 records of a given type, only the first 100 will appear. The same cap applies to Home, my board, and the Search or create box, because they read the same lists.
+No. Lists used to stop at 100 records. Now every record is read, 500 at a time, however many there are. That goes for the record pages, Home, my board, and the Search or create box, because they all read the same lists.
+
+### Why do pages open instantly the second time?
+
+Each list is loaded once and kept while the app is open. When you come back to a page, the rows are shown at once, and if they are more than 30 seconds old they are refreshed quietly behind what you are looking at. Creating, changing, deactivating, or restoring a record refreshes the lists it appears in straight away.
+
+### What does "couldn't be loaded" mean?
+
+The app could not reach Dataverse. It used to show an empty list when that happened, which looked as if your records were gone. Now it says **The tasks couldn't be loaded** and offers **Try again**. If rows were already on the page, they stay, under a note that they couldn't be refreshed.
 
 ### Why did dates show one day early, and why were finished tasks marked overdue?
 
@@ -198,7 +208,11 @@ It was a bug, and it is fixed. The app sent the project link with the wrong capi
 
 ### How do I open the AI chat?
 
-Click the rocket icon button in the bottom-right corner of any page.
+Click the rocket icon button in the bottom-right corner of any page. The first time, the chat takes a moment longer to open: its code is only downloaded when you ask for it, which makes the rest of the app open faster.
+
+### If I close the chat, do I lose the conversation?
+
+No. Closing the chat window hides it. Click the rocket again and the conversation is where you left it. It ends when you click the reset button, or reload or close the page.
 
 ### The chat button is covering the last row. What do I do?
 
@@ -214,11 +228,15 @@ The SSO token given to the bot is scoped to the bot's custom API only. It cannot
 
 ### How do I reset the chat conversation?
 
-Click the **reset button** (circular arrow icon) in the chat header, next to the close button. This tears down the current Direct Line connection and starts a fresh conversation with a new greeting from the bot.
+Click the **reset button** (circular arrow icon) in the chat header, next to the close button. This ends the current conversation and starts a fresh one with a new greeting from the bot.
+
+### Is there a secret or key for the chat in the app?
+
+No. The app used to carry a Direct Line secret in its JavaScript, where anyone could read it. It was removed in December 2026. The chat now asks the Copilot Studio agent's own token endpoint for a short-lived token for one conversation, and that needs no secret. What the agent will do for you is decided by your sign-in.
 
 ### What if the chat isn't responding?
 
-The Direct Line connection may have timed out. Close the chat panel and reopen it, or click the reset button to establish a new connection. If the issue persists, the Copilot Studio agent may be experiencing issues.
+The connection may have timed out. Click the reset button to start a new conversation. If the issue persists, the Copilot Studio agent may be experiencing issues.
 
 ---
 
@@ -250,27 +268,38 @@ It was drawn in blue on a blue square. It is now white on the blue square.
 
 ```bash
 npm install
-echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=your-secret" > .env
 npm start
 # App runs at http://localhost:3000/work/
 ```
 
+No `.env` file is needed. The port is fixed at 3000, because sign-in is only registered for that address; if something else is using the port, `npm start` stops and says so.
+
+### How do I run the tests?
+
+```bash
+npm test              # once
+npm run test:watch    # again on every change
+```
+
+Tests use Vitest and Testing Library, and sit beside the code they test as `*.test.ts` or `*.test.tsx`.
+
 ### How do I deploy?
 
-Build this repo, copy the build into the sibling `og-portal` repo at `public/work/`, and push `og-portal` to `main`. GitHub Actions there publishes the site. The exact commands are in [ARCHITECTURE.md](ARCHITECTURE.md#build-and-deploy).
+Run `npm run deploy:portal -- --push`. It runs the tests, builds, checks that the build is fit to be served from `/work`, copies it into the sibling `og-portal` repo at `public/work/`, and commits and pushes that repo. GitHub Actions there publishes the site. Leave off `-- --push` to stop after the copy and look first. The steps are described in [ARCHITECTURE.md](ARCHITECTURE.md#build-and-deploy).
 
 Don't deploy to the old `dv-front-end` Static Web App. It is parked for rollback and no longer serves ohgeesolutions.com.
 
 ### How do I add a new entity page?
 
 1. Define the TypeScript interface in `src/types/index.ts`
-2. Add CRUD functions in `src/services/dataverseService.ts`, including a read for one record by id
-3. Create the page component in `src/pages/` (list, tiles, search, and the New dialog)
-4. Create the side panel in `src/panels/`, add the record type to `RecordType` in `src/context/RecordPanelContext.tsx`, and add the panel to the `panels` map in `src/panels/RecordPanelHost.tsx`
-5. Add the route in `App.tsx`
-6. Add the nav item in `AppShell.tsx`
-7. Update the `pageTitles` record in `AppShell.tsx`
-8. Add the record type to `src/components/CommandBar.tsx` so it can be found and created with Ctrl+K
+2. Add CRUD functions in `src/services/dataverseService.ts`: a list read that takes `statecode` and uses `listRequest`, a read for one record by id, and `activateXxx` beside `deactivateXxx`
+3. Add the record type to `RecordType` in `src/context/RecordPanelContext.tsx`, and describe it in `src/data/records.ts`. That gives it its shared lists, a place on the Deactivated page, and Restore
+4. Create the page component in `src/pages/` (list, tiles, search, and the New dialog). Get the rows with `useList(lists.<name>)`
+5. Create the side panel in `src/panels/`, using `useRecord(type, id)`, and add it to the `panels` map in `src/panels/RecordPanelHost.tsx`
+6. Add the route in `App.tsx`
+7. Add the nav item in `AppShell.tsx`
+8. Update the `pageTitles` record in `AppShell.tsx`
+9. Add the record type to `src/components/CommandBar.tsx` so it can be found and created with Ctrl+K
 
 ### Where are status and priority names and colors defined?
 
@@ -285,12 +314,10 @@ That's the Dataverse publisher prefix for custom tables in this environment. All
 ## Known Limitations
 
 - **No offline support** -- requires an active internet connection for all operations
-- **100-record cap** -- no pagination for large datasets
 - **Session storage tokens** -- cleared on tab close; re-auth required in new tabs
-- **Direct Line secret in bundle** -- compiled into JavaScript at build time; exchanged for a conversation token before use
+- **The chat's token endpoint is open** -- it starts a conversation for anyone who has its address, so the agent relies on its own sign-in, set in Copilot Studio, to protect what it can read and do
 - **localStorage features** -- parking lot, view preferences, and the task type filters on Home and my board are per-browser, not synced across devices
-- **No restore in the app** -- a deactivated record can only be reactivated in Dataverse
 - **No undo history** -- a field in the side panel saves as soon as you leave it; Esc only undoes what you are still typing
-- **Search reads the first 100 of each kind** -- the Search or create box looks through the same capped lists as the pages
-- **Small screens** -- the sidebar does not close by itself on a phone; close it with the arrow at its top and the pages fit
+- **Very large lists are read in full** -- every record of a kind is loaded into the browser (500 at a time). That is quick for hundreds or a few thousand records; tens of thousands would need server-side search and paging
+- **Small screens** -- the pages fit a phone, but the six board columns and the wide list views scroll sideways there
 - **Parked records are not checked** -- if a parked record is later deleted in Dataverse, its tile stays in the parking lot until you remove it with the X

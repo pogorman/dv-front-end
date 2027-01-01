@@ -7,6 +7,8 @@ Internal business tool - React SPA that interfaces with Microsoft Dataverse via 
 ## Tech Stack
 
 - **React 19** with TypeScript
+- **Vite 8** (`@vitejs/plugin-react`) builds the app and runs the dev server. Create React App (`react-scripts`) is gone; do not bring back `process.env.*` or `%PUBLIC_URL%`.
+- **Vitest** with Testing Library and jsdom for tests. Test files sit beside the code as `*.test.ts` / `*.test.tsx`.
 - **Fluent UI v9** (@fluentui/react-components) for UI components
 - **MSAL** (@azure/msal-react) for Azure AD authentication
 - **React Router v7** for navigation (`HashRouter`; see Azure Deployment before changing it)
@@ -26,7 +28,10 @@ src/
 │   ├── AppShell.tsx         # Sidebar nav (sectioned) + top bar (page title, "Search or create" box, theme switch); mounts toasts, the side panel and the command bar once
 │   ├── CommandBar.tsx       # Ctrl+K / Cmd+K search-and-create dialog (find a record, go to a page, create a task or idea)
 │   ├── ConfirmDeactivateDialog.tsx # Shared "Are you sure?" dialog for deactivating records
-│   ├── CopilotChat.tsx      # Floating Copilot Studio chat widget
+│   ├── CopilotChat.tsx      # The rocket button and the chat window's frame; loads CopilotChatBody the first time the rocket is used
+│   ├── CopilotChatBody.tsx  # One conversation with the Copilot Studio agent (Bot Framework Web Chat). The only file that imports botframework-webchat
+│   ├── DeactivatedNotice.tsx # The warning with a Restore button at the top of a deactivated record's panel
+│   ├── LoadFailed.tsx       # LoadFailed ("couldn't be loaded", Try again) and RefreshFailed ("couldn't be refreshed", old rows stay)
 │   ├── NotesTimeline.tsx    # Shared notes component with file attachments
 │   ├── PanelActions.tsx     # Side panel header buttons: ParkButton, DeactivateButton
 │   ├── Pill.tsx             # Pill, StatusPill, PriorityPill, and the menu versions StatusChoice / PriorityChoice
@@ -37,8 +42,15 @@ src/
 │   ├── ThemeContext.tsx        # Dark/light mode
 │   ├── NotificationContext.tsx # Toast notifications
 │   └── RecordPanelContext.tsx  # Which record is open in the side panel (a stack, for Back) + notifyDataChanged / useDataChanged
+├── data/
+│   ├── listCache.ts         # The shared lists: loaded once, shown at once on every later visit, refreshed quietly when stale or changed
+│   └── records.ts           # One entry per record type (names, how to load, activate and deactivate) and its active / inactive lists
 ├── hooks/
-│   └── useLookups.ts        # useAccounts, useContacts, useProjects: lists for the panel dropdowns, reloaded when a record of that kind changes
+│   ├── useList.ts           # useList(list): items, loading, failed, setItems, reload, from the shared list
+│   ├── useRecord.ts         # useRecord(type, id): the record for a side panel, shown from the list at once, then refreshed
+│   ├── useRecordState.ts    # restore(type, id) and announceDeactivated(type, id) (the toast with Undo)
+│   ├── useMediaQuery.ts     # useMediaQuery(query) and NARROW_SCREEN (720px and under)
+│   └── useLookups.ts        # useAccounts, useContacts, useProjects: the shared lists, for the panel dropdowns
 ├── pages/          # Route pages
 │   ├── Dashboard.tsx        # Home (`/`): date, one-sentence headline, Today tab (Overdue, Next 7 days, Top priority, Waiting on others) and Insights tab
 │   ├── Insights.tsx         # The Insights tab: four figures, status ring (SVG), priority / task type / tasks-by-account bars (Recharts)
@@ -51,6 +63,7 @@ src/
 │   ├── Projects.tsx         # List + tile view toggle, search, "New Project" dialog
 │   ├── MeetingSummaries.tsx # List + tile view toggle, search, "New Meeting" dialog (account, project, 5000-character summary)
 │   ├── Personal.tsx         # Personal tasks that are not complete: tile + list view toggle, search, "New Personal Task" dialog, status and priority menus in place
+│   ├── Deactivated.tsx      # Deactivated (`/deactivated`): every deactivated record by kind, each with Restore
 │   ├── Activities.tsx       # (ORPHANED — not routed) High-Value Activities CRUD, kept for potential future use
 │   ├── About.tsx            # About this site info page
 │   └── Login.tsx            # Unauthenticated login page
@@ -64,9 +77,12 @@ src/
 │   ├── ImpactPanel.tsx      # Name, date, account, description
 │   ├── AccountPanel.tsx     # Wide panel: name, parent account, related contacts / tasks / ideas / impacts / meetings (each with Add), notes
 │   └── ContactPanel.tsx     # First and last name, job title, account, email, phone, related ideas
-├── services/       # API layer (dataverseService.ts)
+├── services/       # dataverseService.ts (Dataverse Web API) and copilotService.ts (the chat's conversation token)
+├── test/           # Test helpers: setup.ts, render.tsx (renderInApp), matchMedia.ts (mockScreen, resizeScreen)
 ├── types/          # TypeScript interfaces (index.ts)
-└── utils/          # Helper functions (formatDate.ts, parkingLot.ts, taskMeta.ts)
+└── utils/          # Helper functions (formatDate.ts, parkingLot.ts, taskMeta.ts, steadyConnection.ts)
+index.html          # The page Vite builds from (it moved here from public/)
+vite.config.ts      # Build, dev server and test settings: base "/work/", port 3000, output to build/
 docs/
 ├── README.md                # Documentation index
 ├── ARCHITECTURE.md          # System design, auth flow, data architecture, deployment
@@ -77,6 +93,8 @@ docs/
 ├── SESSION-PROMPTS.md       # Reusable prompts from build sessions
 └── pdf/                     # Generated PDFs (from scripts/)
 scripts/
+├── deploy-to-portal.ts              # npm run deploy:portal: test, build, check, copy into the portal repo
+├── portal-build.ts                  # The checks a build must pass before it is copied, and what is left out of the copy
 ├── generate-architecture-pdf.py     # -> docs/pdf/architecture.pdf
 ├── generate-user-guide-pdf.py       # -> docs/pdf/user-guide.pdf
 ├── generate-faq-pdf.py              # -> docs/pdf/faq.pdf
@@ -97,10 +115,13 @@ bruno/              # Bruno API collection (Dataverse Web API requests)
 ## Commands
 
 ```bash
-npm start     # Dev server at localhost:3000/work/. Sign-in is only registered for port 3000;
-              # .env is not in git, so if yours sets another PORT, run: PORT=3000 npm start
-npm run build # Production build
-npm test      # Run tests
+npm start              # Dev server at localhost:3000/work/. The port is fixed: sign-in is only registered for 3000
+npm run build          # Type-check, then production build into ./build
+npm run preview        # Serve the production build at localhost:3000/work/
+npm test               # Run the tests once
+npm run test:watch     # Run the tests again on every change
+npm run typecheck      # Type-check the app and the scripts
+npm run deploy:portal  # Test, build, check, and copy the build into the portal repo (add "-- --push" to publish)
 ```
 
 ## Dataverse Entities
@@ -158,11 +179,13 @@ Values: 468510000 (Personal), 468510001 (Work), 468510002 (Learning)
   - activity: tasks (CheckboxChecked), personal (Sparkle), ideas (LightbulbFilament), meetings (PeopleTeam)
   - core: accounts (Building), contacts (Person), projects (Briefcase)
   - capture: impacts (Flash)
-  - about this site (bottom, Info icon)
+  - deactivated (`/deactivated`, Archive icon) and about this site (Info icon), at the bottom
   - User area at bottom with avatar, name, Sign out button
+  - **On a narrow screen** (720px and under, `NARROW_SCREEN`) the sidebar starts closed, and opening it lays it over the page with a dimmed backdrop instead of squeezing the page. It closes again when a page is chosen, the backdrop is tapped, or Escape is pressed. Resizing across 720px closes or opens it.
+  - **Keyboard** - "Skip to content" is the first Tab stop (it moves focus to `<main>` itself, because the router owns the `#` part of the address). The open/close button is named "Open navigation" / "Close navigation", and the current page's button has `aria-current="page"`.
 - **Top Bar** - The page title as plain lowercase text (`pageTitles` in `AppShell.tsx`; no icon and no accent colour), the "Search or create" box (opens the command bar and shows `Ctrl K`, or `⌘K` on a Mac), and the theme switch.
 - **Shell-level pieces** - `AppShell.tsx` mounts `NotificationProvider` (toasts), `RecordPanelProvider` + `RecordPanelHost` (the side panel), `CommandBar` and `CopilotChat` once, around every page. Pages leave 84px of space at the bottom so the last row can scroll clear of the floating chat button.
-- **Home** (`/`, `Dashboard.tsx`) - Opens on what needs attention next. Fetches all active action items once via `getActionItems()` and works everything out client-side. The whole page (headline, tabs, filter, lists, Insights) is capped at 1120px wide, so the filter lines up with the lists. Layout:
+- **Home** (`/`, `Dashboard.tsx`) - Opens on what needs attention next. Reads the shared task list (`useList(lists.tasks)`) and works everything out client-side. The whole page (headline, tabs, filter, lists, Insights) is capped at 1120px wide, so the filter lines up with the lists. Layout:
   1. **date and headline** - Today's date and one sentence from `headlineFor()`, such as "2 overdue, 3 due in the next 7 days."
   2. **tabs** - **Today** and **Insights** (Fluent `TabList`). Today has a task type filter (`Segmented`: All, Work, Personal, Learning; remembered in `og-home-type-filter`, default All).
   3. **today lists** - Up to four lists, each with a count: Overdue (date before today), Next 7 days (today through six days ahead, `DAYS_AHEAD = 7`), Top priority, Waiting on others (status Pending comm. or On hold, `WAITING_STATUSES`). A task shows once, in the first list it fits. Completed tasks never show. A list with nothing in it is left out.
@@ -170,7 +193,7 @@ Values: 468510000 (Personal), 468510001 (Work), 468510002 (Learning)
   5. **messages** - "Add your first task" or "No <type> tasks yet" (with a New task button), "You're clear" (with Open My board), and "The tasks couldn't be loaded" with Try again.
   6. **insights** (`Insights.tsx`) - Holds what used to be the whole dashboard, and counts all active tasks whatever the Today filter says. Four figures (Tasks, Complete, In progress, High or top priority), a Status ring (plain SVG, radius 40, strokeWidth 11, coloured by `statusColors`, legend beside it), and Recharts horizontal `BarChart`s for Priority, Task type and Tasks by account (top 8; tasks with no account count as "No account"). The bars set `isAnimationActive={false}`: with animation on, they did not draw until a re-render. Status and priority keep their own colours; type and account bars use the one accent colour.
 - **My Board** (`/board`, `MyBoard.tsx`) - A status board. It shows tasks only, and fills the page height (`height: calc(100% + 68px)`, `marginBottom: -68px`). Layout:
-  1. **toolbar** - Task type filter (`Segmented`: Work, Personal, Learning, All; remembered in `og-board-type-filter`, default Work), a "Show deactivated" switch (loads `getActionItems(1)`; deactivated tasks show read-only: no drag, no menus, no Add task), and a task count.
+  1. **toolbar** - Task type filter (`Segmented`: Work, Personal, Learning, All; remembered in `og-board-type-filter`, default Work), a "Show deactivated" switch (shows `records.task.inactive`; deactivated tasks are read-only, with no drag, no menus and no Add task, but each card has a Restore button), and a task count.
   2. **parking lot** - Collapsible bar above the columns. See Parking Lot below.
   3. **six columns** - One per status, in `taskStatusOrder`: Pondering, In progress, Pending comm., On hold, Wrapping up, Complete. The grid is `repeat(6, minmax(168px, 1fr))`, so all six fit without sideways scrolling on a laptop. Each header has a colour dot, the name and a count; each column scrolls on its own. A task with no status sits in Pondering. Cards sort by priority (`priorityRank`, top first), then date.
   4. **cards** - Name (two-line clamp, opens the task in the side panel), date (red when overdue) and account, a `PriorityChoice` pill, and a "..." menu with Move to (any other status), Park / Remove from parking lot, and Deactivate (asks first).
@@ -181,7 +204,7 @@ Values: 468510000 (Personal), 468510001 (Work), 468510002 (Learning)
 - **Account Panel** - The wide panel (`wide`). Name and Parent account, then the related lists in two stacks: Contacts and Tasks | Ideas, Impacts and Meetings. Each list has a count and an Add button that opens a small "Add ... to <account>" dialog. Clicking a row opens that record in the panel, with a Back button to return. Notes come last.
 - **Contact Panel** - First name, Last name, Job title, Account, Email, Phone, then Related ideas (each opens the idea).
 - **Parent Account** - Accounts can have a parent account, set in the New Account dialog or in the account panel, where it can also be cleared (None).
-- **Command Bar** (`CommandBar.tsx`) - One search-and-create dialog. Open it with Ctrl+K (Cmd+K on a Mac) or the "Search or create" box in the top bar. With nothing typed it lists Create (New task, New personal task, New learning task, New idea, New meeting, New project, New account, New contact, New impact: each navigates to that page with `?new=true`) and Go to (the ten pages). Typing finds records of all seven kinds by name (lists are loaded fresh each time the bar opens; up to 8 results, `MAX_RECORDS`, names that start with the text first) and opens the chosen one in the side panel. It also offers `Create task "<text>"`, `Create personal task "<text>"` and `Create idea "<text>"`, which create the record straight away (a task is dated today, status Pondering) and open it. Up and Down move, Enter chooses, Esc closes. It replaces the quick-create chips of the old dashboard and the old board.
+- **Command Bar** (`CommandBar.tsx`) - One search-and-create dialog. Open it with Ctrl+K (Cmd+K on a Mac) or the "Search or create" box in the top bar. With nothing typed it lists Create (New task, New personal task, New learning task, New idea, New meeting, New project, New account, New contact, New impact: each navigates to that page with `?new=true`) and Go to (the ten pages). Typing finds records of all seven kinds by name (from the shared lists, so results show at once when a list has already been loaded; up to 8 results, `MAX_RECORDS`, names that start with the text first) and opens the chosen one in the side panel. It also offers `Create task "<text>"`, `Create personal task "<text>"` and `Create idea "<text>"`, which create the record straight away (a task is dated today, status Pondering) and open it. Up and Down move, Enter chooses, Esc closes. It replaces the quick-create chips of the old dashboard and the old board.
 - **Dark/Light Theme** - Switch in the top bar, persisted to localStorage (`og-central-theme`), respects system preference on first visit. Uses ThemeContext provider wrapping the app.
 - **About this site** - Simple info page showing platform, backend, authentication, UI framework, and domain.
 - **Auto-open from the URL** - All seven record pages and Personal support `?new=true` to open the New dialog (Tasks also accepts `&type=work` or `&type=learning` with it, which pre-selects the task type and switches the filter to match) and `?view=<id>` to open that record in the side panel. Each page clears the parameter once it has acted on it.
@@ -190,8 +213,9 @@ Values: 468510000 (Personal), 468510001 (Work), 468510002 (Learning)
   - Download attached files
   - Delete notes (actual deletion, not deactivation)
 - **Parking Lot** - A short list of records to come back to, shown on My Board above the columns. It holds up to five records of any kind (`MAX_PARKED_ITEMS` in `parkingLot.ts`). Three ways to fill it: the Park button in any record's side panel (`ParkButton`, which reads Unpark when the record is parked), Park in a board card's "..." menu, or dragging a card onto the bar. Each tile shows the name and the kind of record; click the name to open the record, drag tiles to reorder them (`reorderParkedItems()`), click X to remove one. The header shows "n of 5" and collapses the bar; the state is persisted to localStorage (`og-board-parking-collapsed`) and the bar opens by itself when a card is dragged over it. `parkingLot.ts` stores `ParkedItemRef { id, name, entityType, route }` in localStorage (`og-central-parking-lot`). Entity types: actionitem, idea, account, contact, project, impact, summary. Deactivating a record also unparks it.
-- **Copilot Chat** - Floating rocket icon button (bottom-right, inline SVG rocket, no background/border) opens chat panel connected to Copilot Studio agent. Note: the Copilot floating button is the only place that still uses the rocket icon; the favicon, sidebar brand icon, and login page now use a checkmark-in-circle. Uses `CopilotChat.tsx` with Bot Framework Web Chat. Authenticates via Direct Line secret (from `REACT_APP_COPILOT_DIRECT_LINE_SECRET` env var) and SSO token exchange (scope: `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`). Bot avatar uses O'G logo (`${process.env.PUBLIC_URL}/images/og_logo_white.png`). Sends `startConversation` event on connect to trigger bot greeting. Chat header includes a clear/reset button (`ArrowReset24Regular` icon) that tears down the Direct Line connection and starts a fresh conversation.
-- **Toast Notifications** - Creates, deactivations, Mark complete, parking from a panel, and every failed save show toast notifications (top-right). Uses `NotificationContext` with Fluent UI `Toaster`, mounted once in `AppShell`. Success toasts auto-dismiss after 3s, errors after 5s. A field saved in the side panel shows "Saving…" then "Saved" in the panel header instead of a toast; only a failed save raises one.
+- **Copilot Chat** - Floating rocket icon button (bottom-right, inline SVG rocket, no background/border) opens a chat window connected to the Copilot Studio agent. The rocket is the only place that still uses the rocket icon; the favicon, sidebar brand icon, and login page use a checkmark-in-circle. `CopilotChat.tsx` is the button and the window's frame; `CopilotChatBody.tsx` holds Bot Framework Web Chat and is downloaded only when the rocket is first used (hovering or focusing the rocket starts the download early). There is no secret in the app: see Copilot Studio Integration below. The window is at most 400 by 600 and shrinks to fit a phone. Closing it hides it and keeps the conversation; the clear button (`ArrowReset24Regular`) starts a new one. Bot avatar uses the O'G logo (`${import.meta.env.BASE_URL}images/og_logo_white.png`).
+- **Deactivated** (`/deactivated`, `Deactivated.tsx`) - Every deactivated record, grouped by kind with a count. A name opens the record in the side panel (read-only, with a Restore button at the top); Restore on a row brings it back without opening it. Shows "Nothing is deactivated" when there is nothing to list.
+- **Toast Notifications** - Creates, deactivations, Mark complete, parking from a panel, and every failed save show toast notifications (top-right). Uses `NotificationContext` with Fluent UI `Toaster`, mounted once in `AppShell`. Success toasts auto-dismiss after 3s, errors after 5s. A toast can carry one action (`notify(title, body, intent, { label, onClick })`); it then stays for 8s and pauses while the pointer is on it. "<Kind> deactivated" uses this for **Undo**. A field saved in the side panel shows "Saving…" then "Saved" in the panel header instead of a toast; only a failed save raises one.
 - **Personal Page** - Dedicated page (`Personal.tsx`) for personal action items that are not complete. Search box, list/tile view toggle (`TextBulletListLtr20Regular` / `Grid20Regular` icons) and a New Personal Task dialog (type preset to Personal, date required, supports `?new=true`). Tile view shows name, date, account and the priority and status pills; list view is a DataGrid with sortable columns (date, name, status, priority, account, actions). View preference persisted to `localStorage("og-personal-view-mode")`, defaults to tiles. Setting a task to Complete removes it from the page and says so in a toast. Accessed via sidebar under activity section.
 - **Tasks Filter** - Tasks page includes a Work/Personal/Learning/All filter dropdown (defaults to Work) to filter action items by task type.
 - **List/Tile View Toggle** (all record pages + Personal) - Every record page has a list/tile view toggle in the toolbar (`TextBulletListLtr20Regular` / `Grid20Regular` icons). List view is the DataGrid. Tile view shows 220px cards with record-specific details (name + relevant pills/fields); clicking anywhere on a tile opens the record. Tiles are one neutral colour: no tints and no colour dots. Tile styles: `tileGrid`, `tile`, `tileName`, `tileMeta`, `viewToggle`. View preference persisted to localStorage per page, all defaulting to `"list"`. Keys: `og-tasks-view-mode`, `og-ideas-view-mode`, `og-projects-view-mode`, `og-contacts-view-mode`, `og-impacts-view-mode`, `og-accounts-view-mode`, `og-summaries-view-mode`, `og-personal-view-mode` (Personal defaults to `"tiles"`).
@@ -206,15 +230,19 @@ Values: 468510000 (Personal), 468510001 (Work), 468510002 (Learning)
 - **List View Convention** (seven record pages + Personal): Each page uses a `Card` with `padding: "0px"`, `overflow: "hidden"` and a 1px neutral border, wrapping a sortable Fluent UI `DataGrid` with `columnSizes` flex layout. There is no in-page title block (the top bar has the title) and no coloured left border. The name column is a `Link as="button"` (`nameLink` style) that opens the side panel. Tasks and Personal render status and priority as `StatusChoice` / `PriorityChoice`; Ideas renders priority as `PriorityChoice`; other values are a plain `Pill` or text. The actions column has one button: Deactivate, an archive-box icon (`Archive20Regular`) with a "Deactivate" tooltip. There is no pencil Edit button.
 - **Status, priority and type names and colours live in one file**, `src/utils/taskMeta.ts`: `statusShortLabels`, `statusColors`, `priorityShortLabels`, `priorityColors`, `priorityRank`, `typeColors`, `taskStatusOrder`, `taskTypeFilters`, `matchesTypeFilter`, and the named values (`COMPLETE_STATUS`, `DEFAULT_STATUS`, `WAITING_STATUSES`, `TOP_PRIORITY`, `HIGH_PRIORITY`, `WORK_TYPE`, ...). Never define them again in a page: separate copies are how one page came to say "Eh" where another said "Medium", and "Recognized" where another said "Pondering".
 - TypeScript interfaces and shared constants in `src/types/index.ts` (includes `taskPriorityOrder` for dropdown display order, and the full Dataverse labels `taskStatusLabels`, `taskPriorityLabels`, `taskTypeLabels`)
-- API calls go through `dataverseService.ts` using a shared `apiRequest` helper. Lists come from `getAccounts`, `getActionItems`, ...; a single record for the side panel comes from `getAccount`, `getCustomer`, `getActionItem`, `getImpact`, `getIdea`, `getMeetingSummary` or `getProject`, which select the same columns plus `statecode`.
+- API calls go through `dataverseService.ts` using a shared `apiRequest` helper. Lists come from `getAccounts`, `getActionItems`, ... (each takes `statecode` 0 or 1, default 0). They read every page of results through `listRequest`, which follows `@odata.nextLink` 500 rows at a time: there is no `$top` cap. `apiRequest` refuses any full URL that is not under the Dataverse base URL, so the sign-in token is never sent anywhere else. A single record for the side panel comes from `getAccount`, `getCustomer`, `getActionItem`, `getImpact`, `getIdea`, `getMeetingSummary` or `getProject`, which select the same columns plus `statecode`.
 - **Token deduplication** in `dataverseService.ts` — concurrent API calls share a single `acquireTokenSilent` promise to prevent MSAL `block_iframe_reload` errors. The in-flight promise is cached and cleared on resolve/reject.
 - Dataverse lookups use `@odata.bind` syntax for setting relationships (e.g., `"parentcustomerid_account@odata.bind": "/accounts(guid)"`). To clear a lookup, send `"<name>@odata.bind": null`. The table name in the path is lowercase (`/tdvsp_projects(guid)`).
 - Dataverse lookup values are read via `_fieldname_value` properties; project lookups on Ideas and Meeting Summaries use client-side resolution from the projects list (no `$expand`)
 - **Dates** (`src/utils/formatDate.ts`): task and impact dates are date-only columns, which Dataverse returns as midnight UTC. Always read them with `parseDate()` (or `formatDate()`), never `new Date(value)`, or US time zones show the day before. `isOverdue(date, status)` means the date is before today and the task is not Complete. When writing "today", use `new Date().toLocaleDateString("en-CA")` (the local day as `YYYY-MM-DD`).
-- **Side Panel Pattern** (all seven record types; replaces the old view dialogs with `isEditing` / `openEdit` / `handleSaveEdit`): A page never renders its own view or edit dialog. It calls `openRecord({ type, id })` from `useRecordPanel()`; `RecordPanelHost` then renders the matching panel from `src/panels/`. A panel loads its one record with the single-record read, and builds its form from `RecordPanel`, `TextField`, `DateField`, `SelectField`, `ReadOnlyField`, `FieldRow` and `PanelSection`. Each field gets an `onSave` that PATCHes just that field through a small `save(changes, shown)` helper: update Dataverse, update the panel's copy, `notifyDataChanged(type)`. Text and date fields save on blur or Enter; Escape puts back what was there; a dropdown saves on pick. `RecordPanel` counts saves in flight and shows "Saving…" then "Saved" in the header; if `onSave` throws, the field puts the old value back and a toast says so. A `required` field (the name; the date on tasks and impacts; the last name on contacts) cannot be emptied. Lookups pass `clearable` to add a None choice. Header actions are `ParkButton` and `DeactivateButton` from `PanelActions.tsx`, plus Back (when `onBack` is set because the panel was opened from another record) and Close. A record with `statecode === 1` opens with every field `readOnly`, a warning `MessageBar`, and no Park or Deactivate. The separate "New ..." dialog on each page is unchanged and is still how a record is created with all its fields (`handleSaveNew`, with `buildPayload` where the page has one).
-- **Data Changed Pattern** (`RecordPanelContext.tsx`): after any create, update or deactivate, call `notifyDataChanged(topic)`, where the topic is a record type (`"task"`, `"idea"`, `"project"`, `"meeting"`, `"impact"`, `"account"`, `"contact"`) or `"parking"`. Pages, panels and lookup lists subscribe with `useDataChanged([topics], reload)` and reload quietly (`load(true)` refreshes in place without swapping the page for a spinner). This is how a list behind the open panel stays current.
+- **Side Panel Pattern** (all seven record types; replaces the old view dialogs with `isEditing` / `openEdit` / `handleSaveEdit`): A page never renders its own view or edit dialog. It calls `openRecord({ type, id })` from `useRecordPanel()`; `RecordPanelHost` then renders the matching panel from `src/panels/`. A panel gets its record from `useRecord(type, id)`, which shows the row already in the shared list at once and then refreshes it with the single-record read (so a panel never opens on a spinner for a record the app has already listed). It builds its form from `RecordPanel`, `TextField`, `DateField`, `SelectField`, `ReadOnlyField`, `FieldRow` and `PanelSection`. Each field gets an `onSave` that PATCHes just that field through a small `save(changes, shown)` helper: update Dataverse, update the panel's copy, `notifyDataChanged(type)`. Text and date fields save on blur or Enter; Escape puts back what was there; a dropdown saves on pick. `RecordPanel` counts saves in flight and shows "Saving…" then "Saved" in the header; if `onSave` throws, the field puts the old value back and a toast says so. A `required` field (the name; the date on tasks and impacts; the last name on contacts) cannot be emptied. Lookups pass `clearable` to add a None choice. Header actions are `ParkButton` and `DeactivateButton` from `PanelActions.tsx`, plus Back (when `onBack` is set because the panel was opened from another record) and Close. A record with `statecode === 1` opens with every field `readOnly`, a warning `MessageBar`, and no Park or Deactivate. The separate "New ..." dialog on each page is unchanged and is still how a record is created with all its fields (`handleSaveNew`, with `buildPayload` where the page has one).
+- **Shared List Pattern** (`src/data/listCache.ts`, `src/data/records.ts`, `useList`): a page never loads its own list. It calls `useList(lists.tasks)` (or `records.task.inactive` for the deactivated ones) and gets `{ items, loading, failed, setItems, reload }`. A list is loaded once and kept for the session. Going back to a page shows it at once with no spinner; if it is older than 30 seconds (`FRESH_MS`) it is refreshed quietly behind what is showing. `loading` is true only the first time, before anything has been loaded. Do not add `useEffect` loaders, `useState` copies of a list, or a `$top` to a page.
+- **Failed Load Pattern**: a failed load never looks like an empty list. With nothing to show, render `<LoadFailed what="tasks" onRetry={reload} />`; with earlier rows still on screen, keep them and render `<RefreshFailed what="tasks" onRetry={reload} />` above them. The check is `failed && items.length === 0` for the first and `failed && items.length > 0` for the second.
+- **Data Changed Pattern** (`RecordPanelContext.tsx`): after any create, update, deactivate or restore, call `notifyDataChanged(topic)`, where the topic is a record type (`"task"`, `"idea"`, `"project"`, `"meeting"`, `"impact"`, `"account"`, `"contact"`) or `"parking"`. The shared lists listen: every list that shows that kind of record (its own list, plus lists that show its name, per `alsoShows` in `records.ts`) is refreshed quietly, and an answer that was already on its way when the change happened is thrown away. That is how a list behind the open panel stays current, and a page does not call a reload after saving. `useDataChanged([topics], fn)` is still there for anything else that needs to react (the parking lot uses it).
 - **Change-in-place Pattern** (status and priority pills on Tasks, Personal, Ideas, Home, My Board; drag-and-drop on My Board): `changeField` updates local state first, then saves; if the save fails it puts the old record back and shows a "Couldn't update ..." toast.
-- **Deactivate Pattern** (all record pages, the side panels, My Board): Records are deactivated (`statecode: 1`) instead of hard-deleted. All list queries include `statecode eq 0` to show only active records (unless "Show deactivated" is on, on My Board). Annotations (notes) still use actual deletion. Service functions are named `deactivateXxx` (e.g., `deactivateActionItem`, `deactivateAccount`, `deactivateProject`). Page handlers are named `handleDeactivate`. Deactivation always asks first, through the shared `ConfirmDeactivateDialog`: list pages and My Board set `deactivateTarget`; panels use `DeactivateButton`.
+- **Deactivate Pattern** (all record pages, the side panels, My Board): Records are deactivated (`statecode: 1`) instead of hard-deleted. All list queries include `statecode eq 0` to show only active records (unless "Show deactivated" is on, on My Board). Annotations (notes) still use actual deletion. Service functions are named `deactivateXxx` (e.g., `deactivateActionItem`, `deactivateAccount`, `deactivateProject`). Page handlers are named `handleDeactivate`. Deactivation always asks first, through the shared `ConfirmDeactivateDialog`: list pages and My Board set `deactivateTarget`; panels use `DeactivateButton`. After deactivating, call `announceDeactivated(type, id)` from `useRecordState()` instead of a plain toast: it shows "<Kind> deactivated" with **Undo**.
+- **Restore Pattern**: a deactivated record is brought back with `activateXxx` (PATCH `statecode: 0`), always through `restore(type, id)` from `useRecordState()`, which also tells the lists and shows "<Kind> restored". Three places offer it: Undo on the toast, the `DeactivatedNotice` at the top of a deactivated record's panel, and the Deactivated page (plus Restore on a My Board card when "Show deactivated" is on).
+- **Tests**: `npm test`. Write the test first and watch it fail. Render components with `renderInApp()` from `src/test/render.tsx` (theme, router, toasts and the panel provider). Call `resetLists()` from `listCache.ts` before a test that touches the shared lists, and `mockScreen(isNarrow)` from `src/test/matchMedia.ts` before rendering anything that asks about screen width (jsdom has no `matchMedia`). Mock `./CopilotChatBody` rather than loading Web Chat in a test.
 - **Save Progress Pattern** (New dialogs, Add dialogs in the account panel, deactivate): handlers use `saving` state: `setSaving(true)` at start, `setSaving(false)` in `finally` block. Save/Deactivate buttons show `disabled={saving}` with `<Spinner size="tiny" /> Saving...` content while in progress. Prevents double-submissions and provides visual feedback. Combined with `notify()` toast calls for success/error. Side panel fields do not use this; they report through the panel header (see Side Panel Pattern).
 - **View Toggle Pattern** (all record pages + Personal): Every record page has a list/tile view toggle using `localStorage` to persist the user's preference. Keys: `og-tasks-view-mode`, `og-ideas-view-mode`, `og-projects-view-mode`, `og-contacts-view-mode`, `og-impacts-view-mode`, `og-accounts-view-mode`, `og-summaries-view-mode`, `og-personal-view-mode`. All default to `"list"` except Personal which defaults to `"tiles"`. Toggle icons: `TextBulletListLtr20Regular` for list, `Grid20Regular` for tiles. Tile styles: `tileGrid`, `tile`, `tileName`, `tileMeta`, `viewToggle`.
 - **Look**: one accent colour. Do not add per-page accent colours, coloured borders, glass effects, tinted tiles or entrance animations. Use `Pill` for a labelled value and `Segmented` for a short labelled filter. No text is smaller than 12px.
@@ -231,11 +259,15 @@ Values: 468510000 (Personal), 468510001 (Work), 468510002 (Learning)
 
 The app includes a floating chat widget (rocket icon button, bottom-right) connected to a Copilot Studio agent via Direct Line. The Copilot floating button is the only remaining use of the rocket SVG icon in the app; the favicon, sidebar brand icon, and login page all use a checkmark-in-circle icon.
 
-**Configuration:**
-- Direct Line secret: stored in `.env` as `REACT_APP_COPILOT_DIRECT_LINE_SECRET` (baked into build at compile time)
+**There is no secret in this app, and there must never be one.** Until December 2026 a Direct Line secret was compiled into the bundle, where anyone could read it. The chat now asks the agent's own token endpoint for a short-lived conversation token. `scripts/portal-build.ts` stops a deploy if a secret exchange (`directline/tokens/generate`) ever shows up in the build again.
+
+**Configuration** (`copilotConfig` in `src/auth/msalConfig.ts`):
+- Token endpoint: the agent's "Token Endpoint" from Copilot Studio (Channels). It is not a secret. `VITE_COPILOT_TOKEN_ENDPOINT` overrides it, to point a build at another agent.
 - SSO scope: `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`
 - Floating button: inline SVG rocket (no background/border) — only place the rocket icon is still used
-- Bot avatar & chat header icon: `${process.env.PUBLIC_URL}/images/og_logo_white.png`
+- Bot avatar & chat header icon: `${import.meta.env.BASE_URL}images/og_logo_white.png`
+
+**What protects the agent:** its own sign-in, set in Copilot Studio (Settings > Security > Authentication: "Authenticate manually", Entra ID). The token endpoint will start a conversation for anyone who has its address, so nothing the agent can read or do should be reachable without that sign-in. As of 31 December 2026 the agent asks for sign-in "as needed", not always. If Web channel security ("Require secured access") is ever turned on in Copilot Studio, the token endpoint stops working and the chat needs a server-side token exchange instead.
 
 **Azure AD App Registration Requirements:**
 - Exposed API scope: `api://3c6a1f01-09c5-49c7-8be7-48c33e177432/mcs-read-scope`
@@ -243,12 +275,14 @@ The app includes a floating chat widget (rocket icon button, bottom-right) conne
 - Power Platform API permission (`https://api.powerplatform.com/.default`)
 
 **How it works:**
-1. User clicks rocket icon button (bottom-right corner)
-2. Component acquires SSO token via MSAL for the bot's custom scope
-3. Exchanges Direct Line secret for a conversation token
-4. Creates Web Chat store with middleware that handles `signin/tokenExchange` invoke activities (SSO)
+1. User clicks rocket icon button (bottom-right corner). `CopilotChat.tsx` downloads `CopilotChatBody.tsx` (and Web Chat with it) if it has not already
+2. `CopilotChatBody` acquires an SSO token via MSAL for the bot's custom scope
+3. `fetchDirectLineToken()` in `copilotService.ts` gets a conversation token from the agent's token endpoint (a plain GET, no secret, no sign-in token)
+4. Creates the Direct Line connection and a Web Chat store with middleware that answers `signin/tokenExchange` invoke activities with the SSO token
 5. Sends `startConversation` event once connected to trigger bot greeting
-6. Renders Bot Framework Web Chat with Direct Line connection and SSO store
+6. Renders Bot Framework Web Chat with a stand-in for the connection (`steadyConnection`)
+
+**Why `steadyConnection`:** Web Chat stops listening and ends its connection whenever it unmounts. In development React mounts every new component twice (StrictMode), and that first unmount lands mid-connect, which used to leave the chat stuck on "Taking longer than usual to connect". The stand-in opens the real connection once, ignores Web Chat's request to end it, and `CopilotChatBody`'s effect ends it when the conversation is really over. Keep the connection inside that effect.
 
 ## Where Things Stand
 
@@ -256,16 +290,17 @@ As of 31 December 2026:
 
 - **Live.** The redesign (Home with Today and Insights, the status board, the side panel, Ctrl+K, the calmer look) and the bug fixes that went before it are deployed at the live URL. Phase 16 in [docs/HOW-I-WAS-BUILT.md](docs/HOW-I-WAS-BUILT.md) has the full account.
 - **Data.** The seeded demo records were deleted from Dataverse on purpose, so the app opens on its empty first-run state. One portal contact remains in `contacts`.
-- **No committed tests.** The redesign was checked with throwaway component tests and a walk through the running app. Neither is in the repo; setting up tests is part of suggestion 9 below.
+- **The last four review suggestions are done** (Phase 17 in the same doc): the app builds with Vite, lists are shared and no longer capped at 100, deactivated records can be restored, the sidebar fits a phone, the chat loads on demand and holds no secret, and `npm run deploy:portal` replaces the manual copy.
+- **Tests.** 92 tests in 14 files run with `npm test`. They cover the data layer, the hooks, the shell, the chat launcher, the Deactivated page and the deploy checks. The list pages, the side panels, the board and the command bar have no tests of their own yet.
 
 ### Not done yet
 
-Four suggestions from the December 2026 review were left for a later round:
+For the owner, in Copilot Studio (not in this repo):
 
-- **6. Chat.** The Direct Line secret is compiled into the bundle, and the chat code is about half of the download even when the chat is never opened. Exchange the secret on a server and load the chat only when the rocket is clicked.
-- **7. Data.** Every page refetches behind a spinner, lists and search stop at 100 records, and a deactivated record can't be restored in the app.
-- **8. Keyboard and small screens.** The sidebar does not collapse by itself on a phone. With it collapsed, Home, My Board and the side panel were checked at 390px wide and work.
-- **9. Foundation.** Create React App is retired (move to Vite), there are no tests, and the deploy is a manual copy into `og-portal`.
+- **Regenerate the agent's Direct Line secrets** (Settings > Security > Web channel security). The old secret was readable in every build published before 31 December 2026. The app no longer uses it, so regenerating breaks nothing here.
+- **Decide whether the agent should always require sign-in.** It is set to "as needed". The token endpoint starts a conversation for anyone who has its address.
+
+Not checked against live data: reading past the first page of 500 rows (covered by tests only; the environment holds too few records).
 
 Smaller things noticed and left alone:
 
@@ -277,7 +312,8 @@ Smaller things noticed and left alone:
 
 ### Checking a change locally
 
-- Sign-in works only on `http://localhost:3000/work/`, the registered redirect URI. See Commands above if your `.env` sets another port.
+- Sign-in works only on `http://localhost:3000/work/`, the registered redirect URI. `vite.config.ts` pins port 3000 and `npm start` fails if it is taken, instead of moving to another port.
+- The chat connects in `npm start` as well as in a production build.
 - Drag-and-drop on the board is native HTML5. Browser automation that simulates a mouse drag may not trigger it; dispatching `dragstart`, `dragover` and `drop` events from page script does.
 - To see a phone layout without resizing the window, load `/work/#/` in a 390px-wide iframe inside a signed-in tab.
 - Test records created for a check should be named so they are easy to find (for example with a `ZZ TEST` prefix) and deleted afterwards.
@@ -291,14 +327,16 @@ Smaller things noticed and left alone:
 
 **Live URL:** https://www.ohgeesolutions.com/work/
 
-This repo is not deployed on its own. Its build is copied into the sibling `og-portal` repo at `public/work/`, and pushing `og-portal` to `main` deploys it. Follow the steps in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#build-and-deploy).
+This repo is not deployed on its own. Its build is copied into the sibling `og-portal` repo at `public/work/`, and pushing `og-portal` to `main` deploys it. `npm run deploy:portal` does the test, build, checks and copy; add `-- --push` to commit and push the portal as well. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#build-and-deploy).
 
 **Keep these four settings, or `/work` breaks:**
 
-1. `package.json` has `"homepage": "/work"`
+1. `vite.config.ts` has `base: "/work/"`
 2. `src/App.tsx` uses `HashRouter`, not `BrowserRouter`
-3. Image paths in code start with `${process.env.PUBLIC_URL}`, not a bare `/images/...`
+3. Image paths in code start with `${import.meta.env.BASE_URL}`, not a bare `/images/...`
 4. `src/auth/msalConfig.ts` sets `redirectUri` and `postLogoutRedirectUri` to `window.location.origin + "/work/"`
+
+The deploy script checks the first and the fourth in the finished build and stops before touching the portal if either is wrong.
 
 **Do not deploy to the old `dv-front-end` Static Web App** (`rg-og-dv-spa-etc`). It is parked for rollback, and current builds do not work there because they expect to be served from `/work`.
 

@@ -4,7 +4,8 @@ Internal business management tool built as a React SPA that interfaces with Micr
 
 ## Tech Stack
 
-- **React 19** with TypeScript
+- **React 19** with TypeScript, built with **Vite**
+- **Vitest** and Testing Library for tests
 - **Fluent UI v9** (@fluentui/react-components)
 - **MSAL** (@azure/msal-react) for Azure AD authentication
 - **React Router v7** for navigation
@@ -19,21 +20,23 @@ Internal business management tool built as a React SPA that interfaces with Micr
 # Install dependencies
 npm install
 
-# Create .env file (optional, for Copilot chat)
-echo "REACT_APP_COPILOT_DIRECT_LINE_SECRET=your-secret" > .env
-
 # Start dev server
 npm start
 ```
 
-The app runs at [http://localhost:3000/work/](http://localhost:3000/work/). You must authenticate with an Azure AD account that has access to the Dataverse environment.
+The app runs at [http://localhost:3000/work/](http://localhost:3000/work/). The port is fixed, because sign-in is only registered for that address. You must authenticate with an Azure AD account that has access to the Dataverse environment.
+
+No `.env` file is needed. The app holds no secrets: the chat gets its conversation token from the Copilot Studio agent's own token endpoint.
 
 ## Commands
 
 ```bash
-npm start     # Dev server at localhost:3000/work/
-npm run build # Production build to ./build/
-npm test      # Run tests
+npm start              # Dev server at localhost:3000/work/
+npm run build          # Type-check, then production build to ./build/
+npm run preview        # Serve the production build at localhost:3000/work/
+npm test               # Run the tests once
+npm run test:watch     # Run the tests again on every change
+npm run deploy:portal  # Test, build, check, and copy the build into the portal repo
 ```
 
 ## Features
@@ -45,12 +48,13 @@ npm test      # Run tests
 - **Search or create** — Press Ctrl+K (Cmd+K on a Mac) to find any record by name, jump to a page, or create a task or an idea by typing its name
 - **Full CRUD** for Accounts, Contacts, Action Items, Projects, Ideas, Impacts, and Meeting Summaries — each page has a sortable list view and a tile view, and remembers which one you used. A "New" dialog on each page creates a record with all its fields
 - **Status and priority pills** — A coloured dot and a name, the same on every page. On Tasks, Personal, Ideas, Home, and My Board, click a pill to change the value without opening the record
-- **Soft Delete** — Records are deactivated (statecode=1) instead of deleted. An "Are you sure?" dialog asks first. Notes are the exception and are permanently deleted
+- **Soft Delete, with a way back** — Records are deactivated (statecode=1) instead of deleted. An "Are you sure?" dialog asks first, the message that follows has an Undo, and the **Deactivated** page lists every deactivated record with a Restore button. Notes are the exception and are permanently deleted
+- **Lists that don't make you wait** — A list is loaded once and shown at once every time you come back to it, then refreshed quietly. Lists are not capped: every record is read, however many there are. If a load fails, the page says so and offers Try again instead of looking empty
 - **Account panel** with the account's contacts, tasks, ideas, impacts, and meetings (each with an Add button) and its notes
 - **Notes & Attachments** on Accounts, Action Items, Ideas, and Projects with file upload and download
-- **Copilot Chat** — floating rocket icon (bottom-right) opens AI assistant connected to Copilot Studio via SSO
+- **Copilot Chat** — floating rocket icon (bottom-right) opens AI assistant connected to Copilot Studio via SSO. The chat code is downloaded only when the rocket is first used
 - **Dark/Light Theme** toggle with system preference detection and localStorage persistence
-- **Collapsible Sidebar** navigation organized into sections with Fluent UI icons (all labels lowercase)
+- **Collapsible Sidebar** navigation organized into sections with Fluent UI icons (all labels lowercase). On a phone it starts closed and opens over the page
 - **About this site** page with app and platform info
 
 ## Project Structure
@@ -58,19 +62,27 @@ npm test      # Run tests
 ```
 src/
 ├── auth/           # MSAL configuration
-├── components/     # AppShell, CommandBar, RecordPanel, PanelActions, Pill, Segmented, ConfirmDeactivateDialog, CopilotChat, NotesTimeline
+├── components/     # AppShell, CommandBar, RecordPanel, PanelActions, Pill, Segmented, ConfirmDeactivateDialog, CopilotChat (+ CopilotChatBody), LoadFailed, DeactivatedNotice, NotesTimeline
 ├── context/        # ThemeContext (dark/light mode), NotificationContext (toasts), RecordPanelContext (which record is open)
-├── hooks/          # useLookups (account, contact, and project lists for dropdowns)
-├── pages/          # Route pages (Dashboard for Home, Insights, MyBoard, Accounts, etc.)
+├── data/           # listCache (the shared lists) and records (one entry per record type)
+├── hooks/          # useList, useRecord, useRecordState, useMediaQuery, useLookups
+├── pages/          # Route pages (Dashboard for Home, Insights, MyBoard, Accounts, Deactivated, etc.)
 ├── panels/         # One side panel per record type, plus RecordPanelHost
-├── services/       # dataverseService.ts (Dataverse Web API layer)
+├── services/       # dataverseService.ts (Dataverse Web API layer), copilotService.ts (chat token)
+├── test/           # Test helpers
 ├── types/          # TypeScript interfaces
-└── utils/          # formatDate, parkingLot, taskMeta helpers
+└── utils/          # formatDate, parkingLot, taskMeta, steadyConnection helpers
+scripts/            # deploy-to-portal.ts and the PDF generators
 ```
 
 ## Deployment
 
-This repo is not deployed on its own. To release a change, build it, copy the build into the sibling `og-portal` repo at `public/work/`, and push `og-portal` to `main`. GitHub Actions there publishes the site.
+This repo is not deployed on its own. Its build is copied into the sibling `og-portal` repo at `public/work/`, and pushing `og-portal` to `main` publishes it through GitHub Actions there.
+
+```bash
+npm run deploy:portal             # test, build, check, and copy into ../og-portal
+npm run deploy:portal -- --push   # the same, then commit and push og-portal
+```
 
 The full steps, and the settings the `/work` path depends on, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-deployment-architecture).
 

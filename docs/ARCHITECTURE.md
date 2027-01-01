@@ -24,8 +24,9 @@ My Work is a React single-page application (SPA) served at https://www.ohgeesolu
 │   │   └──────┬───────┘  └────┬─────┘  └──────┬────────┘  │  │
 │   │          │               │               │            │  │
 │   │          │        ┌──────▼──────┐  ┌─────▼─────────┐ │  │
-│   │          │        │ dataverse   │  │ Direct Line   │ │  │
-│   │          │        │ Service.ts  │  │ + SSO token   │ │  │
+│   │          │        │ shared lists│  │ Direct Line   │ │  │
+│   │          │        │ + dataverse │  │ + SSO token   │ │  │
+│   │          │        │ Service.ts  │  │ (on demand)   │ │  │
 │   │          │        └──────┬──────┘  └──────┬────────┘ │  │
 │   └──────────┼───────────────┼────────────────┼──────────┘  │
 │              │               │                │              │
@@ -45,6 +46,8 @@ My Work is a React single-page application (SPA) served at https://www.ohgeesolu
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | UI Framework | React 19 + TypeScript | Component-based SPA |
+| Build Tool | Vite 8 | Dev server, production build, on-demand loading of the chat |
+| Tests | Vitest + Testing Library (jsdom) | Unit and component tests, run with `npm test` |
 | Component Library | Fluent UI v9 | Microsoft design system |
 | Charts | Recharts 2.15 | Horizontal bar charts on the Insights tab of Home |
 | Authentication | MSAL.js (@azure/msal-react) | Azure AD OAuth 2.0 / OIDC |
@@ -119,13 +122,17 @@ There is no animation library. Framer Motion was removed in the December 2026 re
 
 - No backend server -- all API calls go directly to Dataverse with user's delegated token
 - Dataverse enforces row-level security based on the authenticated user
-- No secrets in source code (Direct Line secret is the sole `.env` variable)
+- No secrets in the source code or in the build. The app needs no `.env` file
+- The Dataverse sign-in token is only ever sent to the Dataverse base URL. The service layer refuses any other address, including a "next page" link that points elsewhere
 - Client-side routing uses `HashRouter`, so there are no server-side routes to protect
 - `/work/*` is anonymous at the portal; MSAL is the only sign-in for this app
 
 ### Copilot Agent Security
 
-- Direct Line secret exchanged for short-lived conversation token immediately
+- No Direct Line secret. The chat asks the agent's token endpoint in Copilot Studio for a short-lived conversation token, and that endpoint needs no secret
+- The token endpoint will start a conversation for anyone who has its address. What protects the agent is its own sign-in (Entra ID, set in Copilot Studio), so nothing the agent can read or do should be reachable before sign-in
+- If Web channel security ("Require secured access") is turned on in Copilot Studio, the token endpoint stops working. The chat would then need a server-side token exchange, which this app does not have
+- The deploy checks stop a build that contains a Direct Line secret exchange from reaching the portal
 - SSO token scoped to bot's custom API -- cannot access Dataverse
 - User identity passed from MSAL account to bot context
 - File uploads disabled in Web Chat
@@ -209,8 +216,10 @@ Notes: Ideas and Meeting Summaries both have a `tdvsp_Project` lookup to the pro
 
 **Reading data with expanded lookups:**
 ```
-GET /accounts?$select=accountid,name&$expand=parentaccountid($select=accountid,name)&$orderby=name asc&$top=100
+GET /accounts?$filter=statecode eq 0&$select=accountid,name&$expand=parentaccountid($select=accountid,name)&$orderby=name asc
+Prefer: odata.maxpagesize=500
 ```
+There is no `$top`. Dataverse answers with up to 500 rows and, when there are more, an `@odata.nextLink` address for the next page. `listRequest` follows it until there are no more pages (at most 40 pages, 20,000 rows, as a stop against a runaway loop), so a list always holds every record.
 
 **Creating records with lookup binding:**
 ```json
@@ -230,11 +239,20 @@ PATCH /tdvsp_actionitems(guid)
 }
 ```
 
-**Fetching inactive records (the "Show deactivated" switch on My Board):**
+**Restoring a deactivated record:**
+```json
+PATCH /tdvsp_actionitems(guid)
+{
+  "statecode": 0
+}
+```
+Each record type has an `activateXxx` function beside its `deactivateXxx`.
+
+**Fetching inactive records (the Deactivated page, and the "Show deactivated" switch on My Board):**
 ```
 GET /tdvsp_actionitems?$filter=statecode eq 1&$select=...&$orderby=...
 ```
-Service functions `getActionItems`, `getIdeas`, and `getProjects` accept an optional `statecode` parameter (0 for active, 1 for inactive; defaults to 0). Only My Board passes 1, and only for action items. Other pages calling these functions are unaffected due to the default.
+All seven list functions accept an optional `statecode` parameter (0 for active, 1 for inactive; defaults to 0).
 
 **Reading one record (the side panel):**
 ```
@@ -297,13 +315,24 @@ MsalProvider                    <- Azure AD context
 | Pill | `components/Pill.tsx` | Status and priority pills, and the menu versions that change a value in place |
 | Segmented | `components/Segmented.tsx` | Labelled filter control for the task type filter |
 | ConfirmDeactivateDialog | `components/ConfirmDeactivateDialog.tsx` | "Are you sure?" dialog for deactivating a record |
-| CopilotChat | `components/CopilotChat.tsx` | Floating AI chat widget (Copilot Studio) |
+| CopilotChat | `components/CopilotChat.tsx` | The rocket button and the chat window's frame. Downloads the chat the first time it is used |
+| CopilotChatBody | `components/CopilotChatBody.tsx` | One conversation with the Copilot Studio agent (Bot Framework Web Chat) |
+| LoadFailed | `components/LoadFailed.tsx` | "Couldn't be loaded" with Try again, and "couldn't be refreshed" above rows loaded earlier |
+| DeactivatedNotice | `components/DeactivatedNotice.tsx` | The warning with a Restore button on a deactivated record's panel |
 | NotesTimeline | `components/NotesTimeline.tsx` | Reusable notes with attachments |
 | RecordPanelHost | `panels/RecordPanelHost.tsx` | Renders the panel for the open record; one panel file per record type sits beside it |
 | RecordPanelContext | `context/RecordPanelContext.tsx` | The stack of open records, plus `notifyDataChanged` / `useDataChanged` |
 | NotificationContext | `context/NotificationContext.tsx` | Toast notifications |
 | ThemeContext | `context/ThemeContext.tsx` | Dark/light mode state + localStorage persistence |
-| useLookups | `hooks/useLookups.ts` | Account, contact, and project lists for the panel dropdowns |
+| listCache | `data/listCache.ts` | The shared lists: loaded once, shown at once, refreshed quietly |
+| records | `data/records.ts` | One entry per record type: its names, how to load, activate and deactivate it, and its lists |
+| useList | `hooks/useList.ts` | A page's view of one shared list: `items`, `loading`, `failed`, `reload` |
+| useRecord | `hooks/useRecord.ts` | The record for a side panel: from the list at once, then refreshed |
+| useRecordState | `hooks/useRecordState.ts` | Restore a record, and the "deactivated" toast with Undo |
+| useMediaQuery | `hooks/useMediaQuery.ts` | Whether the screen is narrow (720px and under) |
+| useLookups | `hooks/useLookups.ts` | Account, contact, and project lists for the panel dropdowns (the shared lists) |
+| copilotService | `services/copilotService.ts` | Gets the chat's conversation token from the agent's token endpoint |
+| steadyConnection | `utils/steadyConnection.ts` | Keeps the chat's connection open across Web Chat remounts |
 | taskMeta | `utils/taskMeta.ts` | The one definition of status, priority, and type names, colors, and order |
 | dataverseService | `services/dataverseService.ts` | Centralized API layer |
 
@@ -313,12 +342,41 @@ Every record opens in the same place: a drawer on the right, over whatever page 
 
 1. A page, a board card, a Home row, a parked tile, or the command bar calls `openRecord({ type, id })` from `useRecordPanel()`
 2. `RecordPanelProvider` puts the record on a stack. `RecordPanelHost` renders the panel for the record on top: `TaskPanel`, `IdeaPanel`, `ProjectPanel`, `MeetingPanel`, `ImpactPanel`, `AccountPanel`, or `ContactPanel`
-3. The panel loads its one record with a single-record read
+3. The panel calls `useRecord(type, id)`. If the record is in a shared list, it shows at once; a single-record read then refreshes it. If that refresh fails, the copy from the list stays
 4. Each field saves itself. A text or date field saves on blur or Enter; a dropdown saves when a value is picked. The field calls its `onSave`, which PATCHes only that field
 5. `RecordPanel` counts the saves in flight and shows "Saving..." and then "Saved" in the header. If a save fails, the field puts the old value back and a toast names the field
-6. After a save, the panel calls `notifyDataChanged(type)`. Every page, panel, and lookup list that subscribed with `useDataChanged([...])` reloads quietly, so the list behind the panel is never stale
+6. After a save, the panel calls `notifyDataChanged(type)`. The shared lists that show that kind of record refresh quietly, so the list behind the panel is never stale
 
-Opening a record from inside another panel (a contact from an account, for example) pushes it on the stack and shows a Back button. A deactivated record (`statecode` 1) opens read-only with a warning and no Park or Deactivate button.
+Opening a record from inside another panel (a contact from an account, for example) pushes it on the stack and shows a Back button. A deactivated record (`statecode` 1) opens read-only with a warning, a Restore button, and no Park or Deactivate button.
+
+### Shared Lists
+
+Before December 2026 every page loaded its own list each time it was opened, behind a spinner, and the command bar loaded all seven again. Now there is one copy of each list for the whole app (`data/listCache.ts`).
+
+| Situation | What happens |
+|-----------|--------------|
+| First visit to a page | The list loads; the page shows its spinner once |
+| Coming back to a page | The rows show at once. If the list is more than 30 seconds old, it is refreshed behind them |
+| Two places ask for the same list at once | One request is made and both get the answer |
+| A record is created, changed, deactivated or restored | `notifyDataChanged(type)` refreshes every list that shows that kind of record. An answer that was already on its way when the change happened is thrown away |
+| A load fails with nothing to show | "The tasks couldn't be loaded", with Try again |
+| A refresh fails with rows already showing | The rows stay, under "The tasks couldn't be refreshed" |
+
+A list is described once, in `data/records.ts`, as a `ListDef`: its key, the kinds of record that should refresh it, and how to load it. Each record type has an active list and an inactive one. The inactive lists feed the Deactivated page and the "Show deactivated" switch on My Board.
+
+### Deactivate and Restore
+
+A record is never deleted (notes are the exception). Deactivating sets `statecode` to 1 and restoring sets it back to 0. There are three ways back:
+
+- **Undo** on the "deactivated" message, for eight seconds
+- **Restore** on the warning at the top of a deactivated record's panel
+- The **Deactivated** page, which lists every deactivated record by kind
+
+### Small Screens and Keyboard
+
+At 720px wide and under, the sidebar starts closed. Opening it lays it over the page, with a dimmed backdrop, instead of squeezing the page. It closes when a page is chosen, the backdrop is tapped, or Escape is pressed. The chat window is never larger than the screen.
+
+"Skip to content" is the first Tab stop on every page. The current page is marked for screen readers, and the sidebar's open and close button has a name.
 
 There is no view mode and edit mode, and no Save button. Creating a record is the exception: each page keeps a "New" dialog with Save and Cancel.
 
@@ -326,7 +384,7 @@ There is no view mode and edit mode, and no Save button. Creating a record is th
 
 `CommandBar` is one dialog for search, navigation, and quick create. Ctrl+K (Cmd+K on a Mac) or the "Search or create" box in the top bar opens it.
 
-- On open it loads the seven record lists through the same service functions the pages use, so each list has the same 100-record cap
+- It searches the seven shared lists. Lists that a page has already loaded give results at once; the rest load when the bar opens
 - Typing filters the records by name (names that start with the text come first, at most 8 are shown) and the page and form entries by label
 - Typed text can be turned straight into a record: a task, a personal task, or an idea. A task is created with today's date and the Pondering status. The new record then opens in the side panel
 - "New ..." entries navigate to the record's page with `?new=true`, which opens that page's New dialog
@@ -354,6 +412,8 @@ All Dataverse calls route through a single `apiRequest` helper in `dataverseServ
 - Sets standard OData headers (`OData-MaxVersion: 4.0`, `OData-Version: 4.0`)
 - POST/PATCH requests include `Prefer: return=representation`
 - Returns parsed JSON for successful responses; `null` for 204
+- `listRequest` reads a whole list, following `@odata.nextLink` 500 rows at a time
+- Refuses to call any full URL that is not under the Dataverse base URL
 - Exported functions cover CRUD for all 7 entities + annotations + related records
 - Each entity also has a single-record read (`getAccount`, `getCustomer`, `getActionItem`, `getImpact`, `getIdea`, `getMeetingSummary`, `getProject`) for the side panel
 - Update functions accept `null` for a lookup's `@odata.bind` value, which clears the lookup
@@ -366,9 +426,9 @@ All Dataverse calls route through a single `apiRequest` helper in `dataverseServ
 My Work has no deployment of its own. This repo holds the source. The private `og-portal` repo holds a copy of the compiled build in `public/work/` and publishes it with the rest of the portal.
 
 ```
-dv-front-end                 og-portal                       Azure Static Web Apps
-npm run build  -- copy -->   public/work/  -- push main -->  www.ohgeesolutions.com/work/
-                                           (GitHub Actions)
+dv-front-end                          og-portal                       Azure Static Web Apps
+npm run deploy:portal  -- copy -->    public/work/  -- push main -->  www.ohgeesolutions.com/work/
+(test, build, check)                                (GitHub Actions)
 ```
 
 ### Hosting
@@ -386,47 +446,41 @@ npm run build  -- copy -->   public/work/  -- push main -->  www.ohgeesolutions.
 
 | Setting | File | What breaks without it |
 |---------|------|------------------------|
-| `"homepage": "/work"` | `package.json` | Scripts and styles are requested from the portal root and fail to load |
+| `base: "/work/"` | `vite.config.ts` | Scripts and styles are requested from the portal root and fail to load |
 | `HashRouter` | `src/App.tsx` | Refreshing or opening a link to an inner page returns a 404 |
-| `process.env.PUBLIC_URL` in image paths | `src/components/CopilotChat.tsx` | Chat images are requested from the portal root and fail to load |
+| `import.meta.env.BASE_URL` in image paths | `src/components/CopilotChat.tsx`, `CopilotChatBody.tsx` | Chat images are requested from the portal root and fail to load |
 | `window.location.origin + "/work/"` for both redirect URIs | `src/auth/msalConfig.ts` | Sign-in returns to the portal home page and loops |
 
 The Entra app registration must list `https://www.ohgeesolutions.com/work/` and `http://localhost:3000/work/` as SPA redirect URIs.
 
 ### Build and Deploy
 
-Run these in Git Bash from this repo, with `og-portal` checked out beside it on an up-to-date `main`. The Direct Line secret must be in `.env` before you build, because it is compiled into the bundle.
+One command, from this repo, with `og-portal` checked out beside it on an up-to-date `main`:
 
 ```bash
-# 1. Build
-npm run build                          # react-scripts -> ./build/
-
-# 2. Remove files the portal must not receive
-rm build/staticwebapp.config.json      # conflicts with the portal's own config
-rm -rf build/bartel                    # the portal gets this page from another repo
-
-# 3. Replace the portal's copy
-rm -rf ../og-portal/public/work
-cp -r build ../og-portal/public/work
-
-# 4. Check the redirect URIs: this should print 2 lines
-grep -oE 'window\.location\.origin\+"/work/"' ../og-portal/public/work/static/js/main.*.js
-
-# 5. Publish
-cd ../og-portal
-git add public/work
-git commit -m "feat(work): update My Work build"
-git push origin main
+npm run deploy:portal             # stops after the copy, and prints the git commands to publish
+npm run deploy:portal -- --push   # also commits and pushes og-portal, which publishes
 ```
 
-To undo a release, revert that commit in `og-portal` and push.
+`scripts/deploy-to-portal.ts` does this, in order, and stops at the first thing that goes wrong:
+
+1. Checks that the portal repo is where it expects (`../og-portal`, or the folder named in `PORTAL_REPO`)
+2. Runs the tests
+3. Builds (`npm run build`, which type-checks first)
+4. Checks the build is fit for `/work` (`scripts/portal-build.ts`): every file `index.html` asks for is under `/work/`, the sign-in and sign-out addresses both end in `/work/`, and no script exchanges a Direct Line secret
+5. Replaces `og-portal/public/work` with the build, leaving out `staticwebapp.config.json` (it would clash with the portal's own) and `bartel/` (the portal gets that page from another repo)
+6. With `--push`: commits `public/work` in the portal repo, naming the commit of this repo that was built, and pushes. It refuses if the portal is not on `main`
+
+The portal is not touched until steps 1 to 4 have passed. To undo a release, revert that commit in `og-portal` and push.
 
 ### Environment Variables
 
 | Variable | Purpose | Set At |
 |----------|---------|--------|
-| `REACT_APP_COPILOT_DIRECT_LINE_SECRET` | Direct Line secret for Copilot chat | `.env` file (build-time) |
-| `PORT` | Dev server port (defaults to 3000) | `.env` file (dev-time) |
+| `VITE_COPILOT_TOKEN_ENDPOINT` | Optional. Points the chat at another agent's token endpoint. Not a secret | `.env` file (build-time) |
+| `PORTAL_REPO` | Optional. Where the portal repo is, if not `../og-portal` | Shell, when running `npm run deploy:portal` |
+
+None is required, and none is a secret. The dev server port is fixed at 3000 in `vite.config.ts`, because sign-in is only registered for that address.
 
 Azure Static Web Apps handles HTTPS enforcement, global CDN, and automatic SSL. Routes and response headers come from `og-portal`'s `staticwebapp.config.json`; the copy in this repo's `public/` folder is not used in production.
 
@@ -437,19 +491,24 @@ Azure Static Web Apps handles HTTPS enforcement, global CDN, and automatic SSL. 
 ### Architecture
 
 ```
-CopilotChat Component
+CopilotChat (rocket button + window frame, always loaded)
   1. User clicks rocket button
-  2. Acquire SSO token (MSAL)
-  3. Exchange DL secret -> conversation token
-  4. Create Direct Line connection
-  5. Create Web Chat store (SSO middleware)
-  6. Send startConversation event
-  7. Render Bot Framework Web Chat
-  8. Reset button tears down connection and starts fresh
+  2. Download CopilotChatBody and Web Chat (first time only)
          │
          ▼
-Bot Framework Direct Line
-  Token endpoint: directline.botframework.com
+CopilotChatBody (one conversation)
+  3. Acquire SSO token (MSAL)
+  4. GET a conversation token from the agent's token endpoint (no secret)
+  5. Create Direct Line connection
+  6. Create Web Chat store (SSO middleware)
+  7. Send startConversation event
+  8. Render Bot Framework Web Chat
+  9. Close hides the window and keeps the conversation;
+     the reset button ends it and starts a new one
+         │
+         ▼
+Copilot Studio token endpoint              Bot Framework Direct Line
+  *.environment.api.powerplatform.com  ->    directline.botframework.com
          │
          ▼
 Microsoft Copilot Studio Agent
@@ -464,6 +523,19 @@ Microsoft Copilot Studio Agent
 3. Web Chat store middleware intercepts and posts token back
 4. Bot validates token and establishes authenticated context
 5. No manual sign-in card or popup shown to the user
+
+### Loading on Demand
+
+Bot Framework Web Chat is about two thirds of the app's code. It is in its own file, which the browser fetches only when the rocket is first clicked (or a moment earlier, when the pointer or the keyboard reaches the rocket).
+
+| | Before | After |
+|---|--------|-------|
+| Downloaded when the app opens | 5.1 MB (1.29 MB compressed) | 1.6 MB (0.43 MB compressed) |
+| Downloaded when the chat is first opened | nothing more | 3.5 MB (0.87 MB compressed) |
+
+### Keeping the Connection Steady
+
+Web Chat stops listening and ends its connection whenever it is removed from the page. In development, React removes and re-adds every new component once, to surface bugs. That first removal used to land in the middle of connecting and left the chat stuck. `steadyConnection` gives Web Chat a stand-in: the real connection is opened once, Web Chat's request to end it is ignored, and `CopilotChatBody` ends it when the conversation is over.
 
 ---
 
